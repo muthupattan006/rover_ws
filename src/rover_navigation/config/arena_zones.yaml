@@ -42,12 +42,12 @@ zones:
 waypoints:
   excavation_approach: [7.80, -2.55, 0.0]
   # Direct return straight across Obstacle Zone into Construction Zone (y <= -3.50)
-  construction_entry: [1.65, -3.64, 3.1416]
+  construction_entry: [1.65, -3.6675, 3.1416]
   # Base pose computed automatically by autonomous_roam_and_mission.py from PTB (berm_x, berm_y):
   #   base = berm_map + drum_offset_m * [cos(dump_yaw), sin(dump_yaw)]
-  # For default PTB (1.00, 4.25) -> map (1.00, -4.25), dump_yaw = +pi/2 (facing north):
-  #   base = (1.00, -3.64) -> rear drums sit DIRECTLY over (1.00, -4.25)!
-  berm_approach: [1.00, -3.64, 1.5708]
+  # For default PTB (1.00, 4.25) -> map (1.00, -4.25), dump_yaw = +pi/2 (facing north), arm_up = 0.50 rad:
+  #   base = (1.00, -3.6675) -> rear drums (-0.5825 m) sit DIRECTLY over (1.00, -4.25)!
+  berm_approach: [1.00, -3.6675, 1.5708]
   roam_loop:
     - [2.60, -1.10, 0.0]
     - [4.50, -1.05, -0.2]
@@ -59,7 +59,9 @@ waypoints:
     - [1.10, -1.10, 0.0]
 
 mechanism:
-  # chassis_frame7 rear linear actuator + twin mud drums
-  drum_offset_from_base_m: 0.61
+  # Exact FK from chassis_description/urdf/chassis_frame7.urdf (front_arm_joint)
+  drum_offset_from_base_m: 0.5825      # arm_up  = 0.50 rad (travel/dump pose)
+  drum_dig_offset_from_base_m: 0.4799  # arm_dig = 0.00 rad (digging pose)
+  drum_radius_m: 0.092
   berm_ptb_default_xy: [1.00, 4.25]
   dump_heading_rad: 1.5708

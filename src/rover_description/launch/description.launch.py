@@ -13,6 +13,7 @@ def generate_launch_description():
     use_sim_time = LaunchConfiguration('use_sim_time')
     camera_pitch_deg = LaunchConfiguration('camera_pitch_deg')
     enable_external_imu = LaunchConfiguration('enable_external_imu')
+    use_cad_meshes = LaunchConfiguration('use_cad_meshes')
     animate_wheels = LaunchConfiguration('animate_wheels')
     use_jsp_gui = LaunchConfiguration('use_jsp_gui')
     odom_topic = LaunchConfiguration('odom_topic')
@@ -28,6 +29,7 @@ def generate_launch_description():
             'xacro ', xacro_file,
             ' camera_pitch_deg:=', camera_pitch_deg,
             ' enable_external_imu:=', enable_external_imu,
+            ' use_cad_meshes:=', use_cad_meshes,
         ]),
         value_type=str,
     )
@@ -79,6 +81,7 @@ def generate_launch_description():
         DeclareLaunchArgument('use_sim_time', default_value='false'),
         DeclareLaunchArgument('camera_pitch_deg', default_value='18.0'),
         DeclareLaunchArgument('enable_external_imu', default_value='false'),
+        DeclareLaunchArgument('use_cad_meshes', default_value='true'),
         DeclareLaunchArgument('animate_wheels', default_value='true'),
         DeclareLaunchArgument('use_jsp_gui', default_value='false'),
         DeclareLaunchArgument('odom_topic', default_value='/odom'),

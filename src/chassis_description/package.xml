@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>chassis_description</name>
+  <version>1.0.0</version>
+  <description>CAD SolidWorks URDF (chassis_frame7.urdf) and STL meshes for the CAC 2027 6-wheel rocker-bogie rover and rear linear-actuator twin-drum mechanism.</description>
+  <maintainer email="rover-team@example.com">CAC 2027 Rover Team</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

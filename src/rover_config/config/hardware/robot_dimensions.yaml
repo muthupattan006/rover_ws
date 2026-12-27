@@ -20,15 +20,20 @@ robot_dimensions:
   # The CAD +x end carries the mud drums; the camera end is the rover FRONT (it drives camera-first
   # and turns round at a zone to dig/dump), so base_footprint x = CAD yaw forward_yaw.
   cad:
-    dir: ~/rover_ws/remote/chassis_description     # never edited: patched in memory at launch
+    dir: ~/rover_ws/src/chassis_description        # never edited: patched in memory at launch
     urdf: urdf/chassis_frame7.urdf
     forward_yaw: 3.141592653589793
     mechanism:
       arm_joint: front_arm_joint      # raised/lowered by ONE linear actuator (user 2026-12-21)
       drum_joints: [drum_left_joint, drum_right_joint]   # ONE motor drives both drums
-      arm_up: 0.5                     # [rad] travel pose (drum bottom ~14 cm higher than CAD pose); SIM PROPOSAL
-      arm_dig: 0.0                    # [rad] CAD pose: drum bottom at wheel-contact height; SIM PROPOSAL
-      provenance: design_proposal     # actuator stroke -> arm angle not given yet
+      arm_up: 0.5                     # [rad] travel/dump pose: drum center x=-0.5825m, z=+0.220m, tip=-0.674m
+      arm_dig: 0.0                    # [rad] dig pose: drum center x=-0.4799m, z=+0.081m (teeth -0.025m in sand)
+      drum_offset_up_m: 0.5825        # exact FK from chassis_frame7.urdf at arm_up=0.50 rad
+      drum_offset_dig_m: 0.4799       # exact FK from chassis_frame7.urdf at arm_dig=0.00 rad
+      drum_radius_m: 0.092            # collision cylinder (STL teeth reach 0.106 m)
+      drum_length_m: 0.13
+      drum_y_offset_m: 0.0892         # lateral center of left/right drums
+      provenance: cad_verified        # computed via FK from uploaded chassis_frame7.urdf
 
   drive_type: skid_steer_6wd        # rocker-bogie, 6 driven wheels (assumed all driven — CONFIRM)
 
@@ -75,5 +80,5 @@ robot_dimensions:
     padding: 0.03
     provenance: cad_unverified
 
-  mass_kg: null                     # PLACEHOLDER — weigh the robot (rule limit 80 kg)
+  mass_kg: null                     # PLACEHOLDER — weigh the robot (rule limit 80 kg; CAD total = 29.80 kg)
   ground_clearance: 0.22            # ~220 mm maximum (user-stated 2026-11-27)

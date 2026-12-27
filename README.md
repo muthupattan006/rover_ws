@@ -11,7 +11,7 @@ Complete ROS 2 workspace for the **Shaastra 2027 Caterpillar Autonomy Challenge 
 
 ![CAC 2027 Full-Cycle Simulation Preview](simulation/cac2027_preview.png)
 
-Demonstrates Starting-Zone **ArUco/AprilTag** markers (`ID 0` at `[0.0, -1.0, 0.45]`, `ID 1` at `[1.0, 0.0, 0.45]`), live wall-free mapping (`/map_filtered`), positive boulders (`+8 cm`, RED) and negative craters (`-8 cm`, BLUE) with `+8 cm` asymmetric crater rim margin, and **1 complete Full Autonomy cycle (450 pts; `num_cycles:=2` = 600 pts)** using the **`chassis_frame7` rear linear actuator + twin mud drums (`-0.61 m` behind `base_footprint`)**:
+Demonstrates Starting-Zone **ArUco/AprilTag** markers (`ID 0` at `[0.0, -1.0, 0.45]`, `ID 1` at `[1.0, 0.0, 0.45]`), live wall-free mapping (`/map_filtered`), positive boulders (`+8 cm`, RED) and negative craters (`-8 cm`, BLUE) with `+8 cm` asymmetric crater rim margin, and **1 complete Full Autonomy cycle (450 pts; `num_cycles:=2` = 600 pts)** using the exact **`chassis_frame7.urdf` rear linear actuator + twin mud drums (`-0.480 m` dig @ `0.00 rad` / `-0.583 m` travel & dump @ `0.50 rad`, drum radius `0.092 m`)**:
 `STARTING_TAG_LOCK` → `SLALOM_TO_EXCAVATION` → `EXCAVATION_TURN_BACK` (rear drums deep in Excavation Zone) → `EXC_LINEAR_DOWN` → `EXC_DRUM_DIG` (forward drum spin) → `EXC_LINEAR_UP` (raised carry, no bulldozing) → **`RETURN_DIRECT_TO_CONSTRUCTION`** (straight across Obstacle Zone avoiding boulders & craters) → `BERM_BACKSIDE_ALIGN` (rear drums positioned directly above PTB `(berm_x, berm_y)`) → `DUMP_REVERSE_DRUM` (reverse drum spin builds berm) → `DUMP_CLEAR_RAISE` → `COMPLETE`.
 
 - **Full Official Rulebook Audit (`new_PS_CAC_(2).pdf`):** [`docs/CAC2027_RULEBOOK_COMPLIANCE.md`](docs/CAC2027_RULEBOOK_COMPLIANCE.md)
@@ -65,11 +65,12 @@ rover_ws/
 ├── rover_ws.repos                         # Pins OrbbecSDK_ROS2 `main` branch (Gemini E)
 ├── scripts/                               # install_deps.sh, check_bandwidth.sh, verify_workspace.py
 └── src/
+    ├── chassis_description/               # Exact SolidWorks chassis_frame7.urdf + 23 STL meshes (29.80 kg CAD)
     ├── rover_common/                      # Shared config/QoS/transform/CAD-URDF helpers (from hardware ws)
     ├── rover_config/                      # Single source of truth YAML & DDS configs (from hardware ws)
     ├── rover_hardware/                    # ESP32 + Mega dual-board base_controller, IMU, vo_fuser (from hardware ws)
     ├── rover_teleoperation/               # Safe keyboard teleop (from hardware ws)
-    ├── rover_description/                 # 6-wheel rocker-bogie xacro (matched dims/joints) + Gemini E 18° mount
+    ├── rover_description/                 # 6-wheel rocker-bogie xacro (uses chassis_description STLs) + Gemini E 18° mount
     ├── rover_perception/                  # Orbbec Gemini E launch + RANSAC boulder/crater + AprilTag + mock sim
     ├── rover_slam/                        # EKF + RTAB-Map (visual-only) + wall-masking map filter
     ├── rover_navigation/                  # Nav2 (Smac Hybrid-A* + MPPI/RPP + virtual keepout) + roam/cac_cycle FSM

@@ -3,11 +3,12 @@
 CAC 2027 Autonomous Roaming & Full-Autonomy Cycle Mission Node
 with Rear Linear Actuator & Twin Drum Motor Control.
 
-Matches chassis_frame7 (`rover_config/config/hardware/robot_dimensions.yaml`):
+Matches chassis_frame7 (`chassis_description/urdf/chassis_frame7.urdf` FK):
   - Camera end = rover FRONT (+X in base_footprint)
   - Linear actuator + twin mud drums = rover BACK (-X in base_footprint)
-  - Drum center offset behind base_footprint origin: `drum_offset_m = 0.61 m`
-    (drums extend to -0.68 m behind wheel center)
+  - Exact front_arm_joint FK drum center offsets behind base_footprint:
+      arm_up  = 0.50 rad (travel/dump pose): drum_offset_m     = 0.5825 m (z=+0.220m, tip=-0.674m)
+      arm_dig = 0.00 rad (excavation pose):  drum_dig_offset_m = 0.4799 m (z=+0.081m, teeth=-0.025m)
   - Mechanism topics consumed by `rover_hardware/base_controller_node.py`:
       /mechanism/actuator  (std_msgs/Float64, duty -1..1: negative=DOWN, positive=UP)
       /mechanism/drum      (std_msgs/Float64, duty -1..1: positive=FWD dig, negative=REV dump)
@@ -23,7 +24,7 @@ Full Autonomy Cycle (`mode:=cac_cycle`):
   6. EXC_LINEAR_UP                  - Raise linear actuator to carry pose (NO bulldozing!)
   7. RETURN_DIRECT_TO_CONSTRUCTION  - Straight back across Obstacle Zone avoiding boulders & craters
   8. BERM_BACKSIDE_ALIGN            - Compute base pose from PTB (berm_x, berm_y) so REAR DRUMS
-                                      (-0.61 m along -X) sit DIRECTLY above the berm coordinate!
+                                      (-0.5825 m along -X at arm_up=0.50 rad) sit DIRECTLY above berm!
   9. DUMP_REVERSE_DRUM              - Rotate drum motor in REVERSE (drum < 0) to build berm
  10. COMPLETE                       - Stop mechanism & publish final state
 """
@@ -43,16 +44,16 @@ def compute_backside_target_pose(
     target_map_x: float,
     target_map_y: float,
     rover_yaw: float,
-    drum_offset_m: float = 0.61,
+    drum_offset_m: float = 0.5825,
 ) -> Tuple[float, float, float]:
     """
     Compute the `base_footprint` (x, y, yaw) pose so the rover's REAR drum
     center (`-drum_offset_m` along local X) sits directly above (target_map_x, target_map_y).
 
-    Example: Construction Berm at map (1.00, -4.25), camera facing NORTH (+pi/2):
-      base_x = 1.00 + 0.61 * cos(+pi/2) = 1.00
-      base_y = -4.25 + 0.61 * sin(+pi/2) = -3.64   (inside Construction Zone y <= -3.50!)
-      Rear drum check: (1.00 - 0.61*0, -3.64 - 0.61*1) = (1.00, -4.25) EXACT!
+    Example: Construction Berm at map (1.00, -4.25), camera facing NORTH (+pi/2), arm_up=0.50 rad:
+      base_x = 1.00 + 0.5825 * cos(+pi/2) = 1.00
+      base_y = -4.25 + 0.5825 * sin(+pi/2) = -3.6675  (inside Construction Zone y <= -3.50!)
+      Rear drum check: (1.00 - 0.5825*0, -3.6675 - 0.5825*1) = (1.00, -4.25) EXACT!
     """
     base_x = target_map_x + drum_offset_m * math.cos(rover_yaw)
     base_y = target_map_y + drum_offset_m * math.sin(rover_yaw)
@@ -93,7 +94,8 @@ class MissionMonitor(Node):
         self.declare_parameter('berm_ptb_x', 1.00)
         self.declare_parameter('berm_ptb_y', 4.25)
         self.declare_parameter('dump_heading_rad', math.pi * 0.5)  # Camera faces NORTH (+Y), rear faces berm
-        self.declare_parameter('drum_offset_m', 0.61)              # chassis_frame7 drum center behind base_footprint
+        self.declare_parameter('drum_offset_m', 0.5825)            # exact chassis_frame7.urdf FK at arm_up=0.50 rad
+        self.declare_parameter('drum_dig_offset_m', 0.4799)        # exact chassis_frame7.urdf FK at arm_dig=0.00 rad
 
         # Mechanism timings & duties (safe <= 0.6 per motor_controller.yaml)
         self.declare_parameter('linear_down_duty', -0.50)
@@ -116,6 +118,7 @@ class MissionMonitor(Node):
         self.berm_ptb_y = float(self.get_parameter('berm_ptb_y').value)
         self.dump_yaw = float(self.get_parameter('dump_heading_rad').value)
         self.drum_offset_m = float(self.get_parameter('drum_offset_m').value)
+        self.drum_dig_offset_m = float(self.get_parameter('drum_dig_offset_m').value)
 
         self.linear_down_duty = float(self.get_parameter('linear_down_duty').value)
         self.linear_up_duty = float(self.get_parameter('linear_up_duty').value)
@@ -264,7 +267,7 @@ def run_cac_cycle_mode(navigator: BasicNavigator, monitor: MissionMonitor) -> No
             monitor.set_state('ABORTED_EXCAVATION_UNREACHABLE')
             return
 
-        # 3. Turn 180 deg so rear drums (-0.61 m) sit deep inside Excavation Zone (x ~ 8.41 m)
+        # 3. Turn 180 deg so rear drums (-0.48 m dig / -0.58 m raised) sit deep inside Excavation Zone (x ~ 8.28 m)
         monitor.set_state('EXCAVATION_TURN_BACK')
         navigate_with_timeout(
             navigator, monitor, make_pose(navigator, 7.80, -2.55, math.pi), 'EXCAVATION_DRUMS_IN', monitor.goal_timeout_s
@@ -287,7 +290,7 @@ def run_cac_cycle_mode(navigator: BasicNavigator, monitor: MissionMonitor) -> No
             monitor.goal_timeout_s,
         )
 
-        # 8. Align rover BACKSIDE drums (-0.61 m) directly over PTB berm coordinates (berm_x, berm_y)
+        # 8. Align rover BACKSIDE drums (-0.5825 m at arm_up=0.50 rad) directly over PTB berm (berm_x, berm_y)
         monitor.set_state('BERM_BACKSIDE_ALIGN')
         ok_berm = navigate_with_timeout(
             navigator,

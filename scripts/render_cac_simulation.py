@@ -2,14 +2,17 @@
 """
 CAC 2027 Full-Cycle Simulation Video Renderer — Rear Linear Actuator & Twin Drums.
 
-Models the exact chassis_frame7 mechanism (`robot_dimensions.yaml`):
+Models the exact chassis_frame7 mechanism (`chassis_description/urdf/chassis_frame7.urdf` FK):
   - Camera end = FRONT (+X)
-  - Linear actuator + twin mud drums = BACK (-X, drum center at -0.61 m from base_footprint)
+  - Linear actuator + twin mud drums = BACK (-X):
+      arm_up  = 0.50 rad (travel/dump): drum center at -0.5825 m (z=+0.220m, tip=-0.674m)
+      arm_dig = 0.00 rad (excavation):  drum center at -0.4799 m (z=+0.081m, teeth=-0.025m)
+      drum radius = 0.092 m, length = 0.13 m, lateral center y = +-0.089 m
 
 Complete Autonomous Cycle:
   1. STARTING_TAG_LOCK              - Lock Starting-Zone ArUco TAG 0 & TAG 1
   2. SLALOM_TO_EXCAVATION           - Iter-4 Hybrid A* + asymmetric crater margin (+0.08 m)
-  3. EXCAVATION_TURN_BACK           - Rotate 180 deg so REAR drums sit inside Excavation Zone (x ~ 8.41 m)
+  3. EXCAVATION_TURN_BACK           - Rotate 180 deg so REAR drums sit inside Excavation Zone (x ~ 8.28 m)
   4. EXC_LINEAR_DOWN                - Linear actuator lowers DOWN into sand (duty -0.50)
   5. EXC_DRUM_DIG                   - Twin drums spin FORWARD (+0.60) to scoop sand
   6. EXC_LINEAR_UP                  - Linear actuator raises UP to carry pose (NO bulldozing!)
@@ -60,15 +63,16 @@ CAM_HFOV_HALF = math.radians(79.0 * 0.5)
 CAM_NEAR_GROUND = CAM_Z_FLOOR / math.tan(CAM_PITCH + math.radians(31.0))
 CAM_MAX_RANGE = 2.35
 
-# Rear drum center behind base_footprint (chassis_frame7)
-DRUM_OFFSET_M = 0.61
+# Exact rear drum center offsets behind base_footprint (chassis_frame7.urdf FK)
+DRUM_OFFSET_M = 0.5825      # arm_up  = 0.50 rad (travel/carry/dump pose)
+DRUM_DIG_OFFSET_M = 0.4799  # arm_dig = 0.00 rad (lowered digging pose)
 
 # PTB Berm Target coordinates (given by judges in Pre-Task Briefing)
 BERM_PTB_X, BERM_PTB_Y = 1.00, 4.25
 BERM_MAP_X, BERM_MAP_Y = BERM_PTB_X, -BERM_PTB_Y   # (1.00, -4.25)
 DUMP_YAW = math.pi * 0.5                           # Camera faces NORTH (+Y), rear drums face BERM!
 DUMP_BASE_X = BERM_MAP_X + DRUM_OFFSET_M * math.cos(DUMP_YAW)  # 1.00
-DUMP_BASE_Y = BERM_MAP_Y + DRUM_OFFSET_M * math.sin(DUMP_YAW)  # -3.64 (inside Construction!)
+DUMP_BASE_Y = BERM_MAP_Y + DRUM_OFFSET_M * math.sin(DUMP_YAW)  # -3.6675 (inside Construction!)
 
 # Simulated obstacles (SIM ONLY)
 BOULDERS = [
@@ -228,8 +232,9 @@ def cam_pose_world(rx, ry, ryaw):
     return rx + c * CAM_X_OFF - s * CAM_Y_OFF, ry + s * CAM_X_OFF + c * CAM_Y_OFF
 
 
-def drum_pose_world(rx, ry, ryaw):
-    return rx - DRUM_OFFSET_M * math.cos(ryaw), ry - DRUM_OFFSET_M * math.sin(ryaw)
+def drum_pose_world(rx, ry, ryaw, act_pos=1.0):
+    off = DRUM_DIG_OFFSET_M + (DRUM_OFFSET_M - DRUM_DIG_OFFSET_M) * act_pos
+    return rx - off * math.cos(ryaw), ry - off * math.sin(ryaw)
 
 
 def point_in_frustum(px, py, rx, ry, ryaw, near_margin=0.0):
@@ -269,13 +274,13 @@ def draw_rover(draw, rx, ry, ryaw, wheel_spin, act_pos=1.0, drum_dir=0, drum_pha
     # Footprint outline
     draw.polygon([xform(0.350, 0.365), xform(0.350, -0.365), xform(-0.680, -0.365), xform(-0.680, 0.365)], outline=(255, 255, 255))
 
-    # Linear arm shifts slightly outward when lowered (top-down perspective cue)
-    ext = 0.05 * (1.0 - act_pos)
-    arm_x1 = -0.62 - ext
+    # Exact chassis_frame7.urdf FK arc: arm_dig (act_pos=0.0) -> -0.480 m, arm_up (act_pos=1.0) -> -0.5825 m
+    drum_cx = -(DRUM_DIG_OFFSET_M + (DRUM_OFFSET_M - DRUM_DIG_OFFSET_M) * act_pos)
+    arm_x1 = drum_cx - 0.03
     arm_color = (92, 102, 115) if act_pos > 0.5 else (238, 175, 45)
-    draw.polygon([xform(-0.27, 0.16), xform(-0.27, -0.16), xform(arm_x1, -0.16), xform(arm_x1, 0.16)], fill=arm_color, outline=(32, 35, 42))
+    draw.polygon([xform(-0.258, 0.154), xform(-0.258, -0.154), xform(arm_x1, -0.154), xform(arm_x1, 0.154)], fill=arm_color, outline=(32, 35, 42))
 
-    # Twin rear mud drums
+    # Twin rear mud drums (exact CAD: radius 0.092 m, width 0.13 m, y = +-0.089 m)
     if drum_dir > 0:
         dcol = (248, 128, 42)     # Orange = FORWARD DIG
     elif drum_dir < 0:
@@ -285,14 +290,14 @@ def draw_rover(draw, rx, ry, ryaw, wheel_spin, act_pos=1.0, drum_dir=0, drum_pha
     else:
         dcol = (130, 120, 108)
 
-    dx0, dx1 = -0.55 - ext, -0.67 - ext
-    for dy in (0.145, -0.145):
-        draw.polygon([xform(dx0, dy + 0.050), xform(dx0, dy - 0.050), xform(dx1, dy - 0.050), xform(dx1, dy + 0.050)], fill=dcol, outline=(25, 25, 30))
+    dx0, dx1 = drum_cx + 0.092, drum_cx - 0.092
+    for dy in (0.089, -0.089):
+        draw.polygon([xform(dx0, dy + 0.065), xform(dx0, dy - 0.065), xform(dx1, dy - 0.065), xform(dx1, dy + 0.065)], fill=dcol, outline=(25, 25, 30))
         if drum_dir != 0:
             # Animated rotating slat stripe showing FWD vs REV drum spin!
             bar_t = (drum_phase % 1.0) if drum_dir > 0 else (1.0 - (drum_phase % 1.0))
             bx_l = dx0 + (dx1 - dx0) * bar_t
-            draw.line([xform(bx_l, dy - 0.048), xform(bx_l, dy + 0.048)], fill=(255, 255, 255), width=2)
+            draw.line([xform(bx_l, dy - 0.062), xform(bx_l, dy + 0.062)], fill=(255, 255, 255), width=2)
 
     # 6 wheels
     for wx, wy in [
@@ -324,7 +329,7 @@ def draw_rover(draw, rx, ry, ryaw, wheel_spin, act_pos=1.0, drum_dir=0, drum_pha
 
     # Highlight pulsing halo on rear drum center when digging or dumping
     if drum_dir != 0:
-        dpx, dpy = w2p(*drum_pose_world(rx, ry, ryaw))
+        dpx, dpy = w2p(*drum_pose_world(rx, ry, ryaw, act_pos))
         hr = 20 + 6 * math.sin(drum_phase * 8.0)
         hc = (248, 128, 42, 200) if drum_dir > 0 else (224, 96, 250, 220)
         draw.ellipse([dpx - hr, dpy - hr, dpx + hr, dpy + hr], outline=hc, width=3)
@@ -456,10 +461,10 @@ def simulate_mission():
     # 2. Outbound Slalom -> Excavation Zone (x=7.80, y=-2.55)
     follow((7.80, -2.55), s_idx=1, is_return=False, speed_mps=1.18, carrying=False)
 
-    # 3. Rotate 180 deg so REAR drums (-0.61 m) sit deep inside Excavation Zone (x = 8.41 m!)
+    # 3. Rotate 180 deg so REAR drums (-0.48 m dig / -0.58 m raised) sit deep inside Excavation Zone (x ~ 8.28 m)
     turn_to(math.pi, s_idx=2, carrying=False)
 
-    # 4. EXC_LINEAR_DOWN (actuator 1.0 -> 0.0)
+    # 4. EXC_LINEAR_DOWN (actuator 1.0 -> 0.0: arm_up=0.50 rad -> arm_dig=0.00 rad)
     for k in range(32):
         push(3, 0.0, [], act_pos=1.0 - (k + 1) / 32.0, drum_dir=0)
 
@@ -471,12 +476,12 @@ def simulate_mission():
     for k in range(30):
         push(5, 0.0, [], act_pos=(k + 1) / 30.0, drum_dir=0, carrying=True)
 
-    # 7. Straight direct return across Obstacle Zone -> Construction staging pose (1.65, -3.64)
+    # 7. Straight direct return across Obstacle Zone -> Construction staging pose (1.65, -3.6675)
     straight_ref = ((rx, ry), (DUMP_BASE_X, DUMP_BASE_Y))
     follow((1.65, DUMP_BASE_Y), s_idx=6, is_return=True, speed_mps=1.18, carrying=True, straight_ref=straight_ref)
 
-    # 8. Move to exact DUMP_BASE (1.00, -3.64) and rotate camera NORTH (+90 deg)
-    #    so REAR drums (-0.61 m) sit DIRECTLY ABOVE PTB Berm (1.00, -4.25)!
+    # 8. Move to exact DUMP_BASE (1.00, -3.6675) and rotate camera NORTH (+90 deg)
+    #    so REAR drums (-0.5825 m at arm_up=0.50 rad) sit DIRECTLY ABOVE PTB Berm (1.00, -4.25)!
     dt = 1.0 / FPS
     start_x, start_y = rx, ry
     for k in range(18):
@@ -488,11 +493,10 @@ def simulate_mission():
         push(7, 0.25, [], carrying=True, wheel_spin=k * 0.4, straight_ref=straight_ref)
     turn_to(DUMP_YAW, s_idx=7, carrying=True, straight_ref=straight_ref, speed_rad=2.4)
 
-    # 9. DUMP_REVERSE_DRUM (reverse drum spin building Berm RIGHT ABOVE (1.00, -4.25)!)
+    # 9. DUMP_REVERSE_DRUM (arm_up=0.50 rad clears +12.8 cm above sand; reverse drum builds Berm on (1.00, -4.25)!)
     for k in range(56):
         prog = min(1.0, (k + 1) / 50.0)
-        act_p = 0.72 if 10 <= k <= 46 else 1.0  # Slight dip to place berm cleanly
-        push(8, 0.0, [], act_pos=act_p, drum_dir=-1, drum_phase=k * 0.16,
+        push(8, 0.0, [], act_pos=1.0, drum_dir=-1, drum_phase=k * 0.16,
              carrying=(prog < 0.85), dump_prog=prog, straight_ref=straight_ref)
 
     # 10. COMPLETE
@@ -512,10 +516,10 @@ def audit(frames):
             min_c = min(min_c, math.hypot(x - cx, y - cy) - cr)
         min_w = min(min_w, x, ARENA_W - x, -y, y - Y_MIN)
     last = frames[-1]
-    dx_d, dy_d = drum_pose_world(last['x'], last['y'], last['yaw'])
+    dx_d, dy_d = drum_pose_world(last['x'], last['y'], last['yaw'], last['act_pos'])
     berm_err = math.hypot(dx_d - BERM_MAP_X, dy_d - BERM_MAP_Y)
     exc_frame = next(f for f in frames if f['state'] == 'EXC_DRUM_DIG')
-    exc_dx, _ = drum_pose_world(exc_frame['x'], exc_frame['y'], exc_frame['yaw'])
+    exc_dx, _ = drum_pose_world(exc_frame['x'], exc_frame['y'], exc_frame['yaw'], exc_frame['act_pos'])
     print(
         f'AUDIT: min_boulder={min_b:.3f}m | min_crater={min_c:.3f}m | min_wall={min_w:.3f}m | '
         f'exc_drum_x={exc_dx:.2f}m (in 7.5..9.0={7.5 <= exc_dx <= 9.0}) | '
@@ -528,7 +532,7 @@ def render_frame(f, idx, total):
     draw = ImageDraw.Draw(img, 'RGBA')
 
     draw.text((MARGIN_L, 15), 'CAC 2027 — EXCAVATION (LINEAR+DRUM) & BACKSIDE REVERSE-DRUM BERM SIM', font=F_TITLE, fill=C_TEXT)
-    draw.text((MARGIN_L, 42), 'chassis_frame7 rear drums (-0.61m)  |  Linear DOWN -> Drum FWD -> Linear UP -> Direct Return -> Drums over PTB XY -> REV Dump', font=F_SUB, fill=C_MUTED)
+    draw.text((MARGIN_L, 42), 'chassis_frame7.urdf FK (-0.48m dig / -0.58m carry & dump)  |  Linear DOWN -> Drum FWD -> Linear UP -> Direct Return -> REV Dump', font=F_SUB, fill=C_MUTED)
 
     x0, y0 = w2p(0.0, 0.0)
     x1, y1 = w2p(ARENA_W, Y_MIN)
@@ -656,7 +660,7 @@ def render_frame(f, idx, total):
     # Dedicated Rear Mechanism Telemetry Card (linear actuator + drum motor!)
     sy = 98
     draw.rounded_rectangle([sx, sy, sx + sw, sy + 122], radius=9, fill=C_CARD, outline=C_BORDER, width=1)
-    draw.text((sx + 12, sy + 8), 'REAR MECHANISM (chassis_frame7, -0.61m)', font=F_SMALL_B, fill=C_MUTED)
+    draw.text((sx + 12, sy + 8), 'REAR MECHANISM (FK: -0.48m dig / -0.58m up)', font=F_SMALL_B, fill=C_MUTED)
 
     # Linear Actuator bar
     ap = f['act_pos']
@@ -710,7 +714,7 @@ def render_frame(f, idx, total):
 
     # Rear Drum vs PTB Coordinate Card
     sy += 10
-    d_x, d_y = drum_pose_world(f['x'], f['y'], f['yaw'])
+    d_x, d_y = drum_pose_world(f['x'], f['y'], f['yaw'], f['act_pos'])
     d_err = math.hypot(d_x - BERM_MAP_X, d_y - BERM_MAP_Y)
     draw.rounded_rectangle([sx, sy, sx + sw, sy + 72], radius=8, fill=C_CARD, outline=C_BORDER, width=1)
     draw.text((sx + 12, sy + 8), 'PTB BERM TARGET (BACKSIDE ALIGN)', font=F_SMALL_B, fill=C_MUTED)
