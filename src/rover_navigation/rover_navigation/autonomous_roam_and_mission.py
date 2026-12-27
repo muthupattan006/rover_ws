@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """
-CAC 2027 Autonomous Roaming & Travel Autonomy Mission Node.
+CAC 2027 Autonomous Roaming & Full-Autonomy Cycle Mission Node.
 
-Uses `nav2_simple_commander` (`BasicNavigator`) to support two modes:
+Compliant with the official CAC 2027 rulebook (`new_PS_CAC_(2).pdf`):
   - `mode:=roam`      : Continuous autonomous waypoint roaming inside the
                         9.0 m x 5.0 m sand arena while avoiding boulders,
                         craters, and virtual wall keepouts.
-  - `mode:=cac_cycle` : Full Travel Autonomy state machine:
-                          1. STARTING_TAG_LOCK       (AprilTag initial lock)
-                          2. SLALOM_TO_EXCAVATION    (Obstacle Zone -> Excavation Zone)
-                          3. EXCAVATION_DWELL        (Excavation phase hook)
-                          4. RETURN_TO_CONSTRUCTION  (Return + Starting-Zone drift re-lock)
-                          5. BERM_APPROACH           (Align with 1.25 m x 0.90 m Berm target)
-                          6. COMPLETE
+  - `mode:=cac_cycle` : Hands-free autonomy cycle:
+                          1. STARTING_TAG_LOCK              (initial ArUco/AprilTag lock in Starting Zone)
+                          2. SLALOM_TO_EXCAVATION           (avoid boulders + craters -> Excavation Zone)
+                          3. EXCAVATION_DWELL               (acquire sand in Excavation Zone ONLY)
+                          4. RETURN_DIRECT_TO_CONSTRUCTION  (straight across Obstacle Zone directly into
+                                                             Construction Zone y <= -3.50, avoiding all
+                                                             boulders AND craters on the return leg!)
+                          5. BERM_APPROACH                  (align at Berm edge [1.00, -3.72] inside Construction)
+                          6. DUMP_DWELL                     (deposit sand inside 1.25 m x 0.90 m Berm target)
+                          7. COMPLETE                       (set num_cycles:=2 for 600 pt Full Autonomy!)
 """
 
 import math
@@ -45,12 +48,16 @@ class MissionMonitor(Node):
         self.declare_parameter('mode', 'roam')
         self.declare_parameter('tag_lock_timeout_s', 12.0)
         self.declare_parameter('excavation_dwell_s', 5.0)
-        self.declare_parameter('roam_loops', 0)  # 0 = infinite loop
+        self.declare_parameter('dump_dwell_s', 4.0)
+        self.declare_parameter('num_cycles', 1)     # 1 cycle = 450 pts, 2+ cycles = 600 pts
+        self.declare_parameter('roam_loops', 0)     # 0 = infinite loop
         self.declare_parameter('goal_timeout_s', 90.0)
 
         self.mode = str(self.get_parameter('mode').value).strip().lower()
         self.tag_lock_timeout_s = float(self.get_parameter('tag_lock_timeout_s').value)
         self.excavation_dwell_s = float(self.get_parameter('excavation_dwell_s').value)
+        self.dump_dwell_s = float(self.get_parameter('dump_dwell_s').value)
+        self.num_cycles = max(1, int(self.get_parameter('num_cycles').value))
         self.roam_loops = int(self.get_parameter('roam_loops').value)
         self.goal_timeout_s = float(self.get_parameter('goal_timeout_s').value)
 
@@ -94,13 +101,19 @@ def navigate_with_timeout(
     return False
 
 
+def dwell(monitor: MissionMonitor, seconds: float) -> None:
+    end_t = time.monotonic() + max(0.0, seconds)
+    while rclpy.ok() and time.monotonic() < end_t:
+        rclpy.spin_once(monitor, timeout_sec=0.2)
+
+
 def wait_for_tag_lock(monitor: MissionMonitor, timeout_s: float) -> bool:
     start = time.monotonic()
     while rclpy.ok() and not monitor.tag_locked:
         rclpy.spin_once(monitor, timeout_sec=0.2)
         if (time.monotonic() - start) >= timeout_s:
             monitor.get_logger().warn(
-                f'AprilTag lock timed out after {timeout_s:.1f}s — proceeding on odom/VO.'
+                f'AprilTag/ArUco lock timed out after {timeout_s:.1f}s — proceeding on odom/VO.'
             )
             return False
     return monitor.tag_locked
@@ -136,54 +149,82 @@ def run_roam_mode(navigator: BasicNavigator, monitor: MissionMonitor) -> None:
 
 
 def run_cac_cycle_mode(navigator: BasicNavigator, monitor: MissionMonitor) -> None:
-    # 1. Starting-Zone AprilTag initial localization lock (x in [0, 2], y in [-2, 0])
+    # 1. Starting-Zone ArUco / AprilTag initial localization lock (x in [0, 2], y in [-2, 0])
+    # Reminder: verbally declare hands-free autonomy to the MCJ BEFORE leaving Starting Zone!
     monitor.set_state('STARTING_TAG_LOCK')
     locked = wait_for_tag_lock(monitor, monitor.tag_lock_timeout_s)
-    monitor.get_logger().info(f'Starting-Zone AprilTag locked: {locked}')
+    monitor.get_logger().info(f'Starting-Zone fiducial locked: {locked}')
 
-    # 2. Slalom through Obstacle Zone (2.0 -> 7.5 m) to Excavation Zone (7.5 -> 9.0 m)
-    monitor.set_state('SLALOM_TO_EXCAVATION')
-    excavation_goal = make_pose(navigator, 7.85, -2.50, 0.0)
-    ok = navigate_with_timeout(
-        navigator, monitor, excavation_goal, 'EXCAVATION_ZONE', monitor.goal_timeout_s
-    )
-    if not ok:
-        monitor.get_logger().warn('Retrying Excavation Zone with alternate lateral lane...')
+    for cycle in range(1, monitor.num_cycles + 1):
+        if not rclpy.ok():
+            return
+        monitor.get_logger().info(f'=== Starting CAC 2027 Autonomy Cycle {cycle}/{monitor.num_cycles} ===')
+
+        # 2. Slalom through Obstacle Zone (2.0 -> 7.5 m) avoiding boulders & craters -> Excavation Zone
+        monitor.set_state('SLALOM_TO_EXCAVATION')
         ok = navigate_with_timeout(
             navigator,
             monitor,
-            make_pose(navigator, 7.75, -1.80, 0.0),
-            'EXCAVATION_ZONE_ALT',
+            make_pose(navigator, 7.85, -3.00, 0.0),
+            'EXCAVATION_ZONE',
             monitor.goal_timeout_s,
         )
-    if not ok:
-        monitor.set_state('ABORTED_EXCAVATION_UNREACHABLE')
-        return
+        if not ok:
+            monitor.get_logger().warn('Retrying Excavation Zone via alternate northern lane...')
+            ok = navigate_with_timeout(
+                navigator,
+                monitor,
+                make_pose(navigator, 7.80, -1.80, 0.0),
+                'EXCAVATION_ZONE_ALT',
+                monitor.goal_timeout_s,
+            )
+        if not ok:
+            monitor.set_state('ABORTED_EXCAVATION_UNREACHABLE')
+            return
 
-    # 3. Excavation dwell / actuator hook
-    monitor.set_state('EXCAVATION_DWELL')
-    dwell_end = time.monotonic() + monitor.excavation_dwell_s
-    while rclpy.ok() and time.monotonic() < dwell_end:
-        rclpy.spin_once(monitor, timeout_sec=0.2)
+        # 3. Excavation dwell (Excavation Zone ONLY; lift sand before leaving — NO bulldozing!)
+        monitor.set_state('EXCAVATION_DWELL')
+        dwell(monitor, monitor.excavation_dwell_s)
 
-    # 4. Return through Obstacle Zone to Starting Zone for AprilTag drift re-lock
-    monitor.set_state('RETURN_TO_CONSTRUCTION')
-    return_staging = make_pose(navigator, 2.25, -1.20, math.pi)
-    navigate_with_timeout(
-        navigator, monitor, return_staging, 'STARTING_ZONE_REENTRY', monitor.goal_timeout_s
-    )
-    monitor.set_state('APRILTAG_DRIFT_RELOCK')
-    relock_end = time.monotonic() + 2.5
-    while rclpy.ok() and time.monotonic() < relock_end:
-        rclpy.spin_once(monitor, timeout_sec=0.2)
+        # 4. Return STRAIGHT across Obstacle Zone DIRECTLY into Construction Zone (y <= -3.50)
+        #    Detecting & avoiding both positive (boulders) AND negative (craters) obstacles.
+        monitor.set_state('RETURN_DIRECT_TO_CONSTRUCTION')
+        ok = navigate_with_timeout(
+            navigator,
+            monitor,
+            make_pose(navigator, 1.00, -3.65, -math.pi * 0.5),
+            'CONSTRUCTION_ZONE_DIRECT',
+            monitor.goal_timeout_s,
+        )
+        if not ok:
+            monitor.get_logger().warn('Retrying direct Construction Zone entry slightly east...')
+            ok = navigate_with_timeout(
+                navigator,
+                monitor,
+                make_pose(navigator, 1.55, -3.72, math.pi),
+                'CONSTRUCTION_ZONE_ALT',
+                monitor.goal_timeout_s,
+            )
 
-    # 5. Approach Berm Target center [1.0, -4.25] inside Construction Zone (y in [-5.0, -3.5])
-    monitor.set_state('BERM_APPROACH')
-    berm_goal = make_pose(navigator, 1.00, -3.35, -math.pi * 0.5)
-    ok = navigate_with_timeout(
-        navigator, monitor, berm_goal, 'BERM_TARGET', monitor.goal_timeout_s
-    )
-    monitor.set_state('COMPLETE' if ok else 'COMPLETE_WITH_BERM_OFFSET')
+        # 5. Align INSIDE Construction Zone right at Berm Target edge (center [1.0, -4.25])
+        monitor.set_state('BERM_APPROACH')
+        ok_berm = navigate_with_timeout(
+            navigator,
+            monitor,
+            make_pose(navigator, 1.00, -3.72, -math.pi * 0.5),
+            'BERM_TARGET_INSIDE_CONSTRUCTION',
+            monitor.goal_timeout_s,
+        )
+
+        # 6. Deposit sand onto 1.25 m x 0.90 m Berm Target
+        monitor.set_state('DUMP_DWELL')
+        dwell(monitor, monitor.dump_dwell_s)
+
+        if not (ok or ok_berm):
+            monitor.set_state('COMPLETE_WITH_BERM_OFFSET')
+            return
+
+    monitor.set_state('COMPLETE')
 
 
 def main(args=None) -> None:
@@ -194,7 +235,9 @@ def main(args=None) -> None:
     try:
         monitor.set_state('WAITING_FOR_NAV2')
         navigator.waitUntilNav2Active(localizer='bt_navigator')
-        monitor.get_logger().info(f'Nav2 active! Launching mission mode: {monitor.mode}')
+        monitor.get_logger().info(
+            f'Nav2 active! Launching mission mode={monitor.mode}, cycles={monitor.num_cycles}'
+        )
 
         if monitor.mode == 'cac_cycle':
             run_cac_cycle_mode(navigator, monitor)

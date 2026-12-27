@@ -53,6 +53,12 @@ terrain_obstacle_detector:
     self_filter_y_min: -0.42
     self_filter_y_max: 0.42
 
+    # Project negative obstacles (craters) to positive Z in /perception/obstacles so
+    # Nav2 ObstacleLayer marks craters identically to boulders (true negative Z stays
+    # intact on /perception/craters for RViz2 visualization).
+    project_craters_to_nav2_z: true
+    crater_nav2_virtual_z: 0.12
+
     # Rate control for <= 4,000 Kbps Wi-Fi telemetry budget
     viz_publish_rate_hz: 2.0
     viz_voxel_size_m: 0.07

@@ -11,7 +11,10 @@ Complete ROS 2 workspace for the **Shaastra 2027 Caterpillar Autonomy Challenge 
 
 ![CAC 2027 Full-Cycle Simulation Preview](simulation/cac2027_preview.png)
 
-Demonstrates Starting-Zone **ArUco/AprilTag** markers (`ID 0` at `[0.0, -1.0, 0.45]`, `ID 1` at `[1.0, 0.0, 0.45]`), live wall-free mapping (`/map_filtered`), red boulder (`+8 cm`) and blue crater (`-8 cm`) detection with `0.55 m` inflation rings, and **1 complete cycle**: `STARTING_TAG_LOCK` → `SLALOM_TO_EXCAVATION` → `EXCAVATION_DWELL` → `RETURN_TO_CONSTRUCTION` → `APRILTAG_DRIFT_RELOCK` → `BERM_APPROACH` → `COMPLETE`.
+Demonstrates Starting-Zone **ArUco/AprilTag** markers (`ID 0` at `[0.0, -1.0, 0.45]`, `ID 1` at `[1.0, 0.0, 0.45]`), live wall-free mapping (`/map_filtered`), positive boulders (`+8 cm`, RED) and negative craters (`-8 cm`, BLUE) with inflation rings, and **1 complete Full Autonomy cycle (450 pts; `num_cycles:=2` = 600 pts)**:
+`STARTING_TAG_LOCK` → `SLALOM_TO_EXCAVATION` → `EXCAVATION_DWELL` → **`RETURN_DIRECT_TO_CONSTRUCTION`** (straight across Obstacle Zone avoiding boulders & craters!) → `BERM_APPROACH` (**inside** Construction Zone `y ≤ -3.50`) → `DUMP_DWELL` → `COMPLETE`.
+
+- **Full Official Rulebook Audit (`new_PS_CAC_(2).pdf`):** [`docs/CAC2027_RULEBOOK_COMPLIANCE.md`](docs/CAC2027_RULEBOOK_COMPLIANCE.md)
 
 Re-render anytime with:
 ```bash
