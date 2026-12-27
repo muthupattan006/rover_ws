@@ -22,6 +22,7 @@ from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 
@@ -182,6 +183,9 @@ def generate_launch_description():
                 parameters=[{
                     'use_sim_time': use_sim_time,
                     'mode': mode,
+                    'num_cycles': ParameterValue(LaunchConfiguration('num_cycles'), value_type=int),
+                    'berm_ptb_x': ParameterValue(LaunchConfiguration('berm_x'), value_type=float),
+                    'berm_ptb_y': ParameterValue(LaunchConfiguration('berm_y'), value_type=float),
                 }],
             )
         ],
@@ -202,6 +206,9 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('mode', default_value='roam', description='roam or cac_cycle'),
+        DeclareLaunchArgument('num_cycles', default_value='1', description='1=450pts, 2=600pts Full Autonomy'),
+        DeclareLaunchArgument('berm_x', default_value='1.00', description='PTB Berm X (m from top-left)'),
+        DeclareLaunchArgument('berm_y', default_value='4.25', description='PTB Berm Y (m downward from top-left)'),
         DeclareLaunchArgument('sim', default_value='false', description='true for offline mock arena'),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
         DeclareLaunchArgument('use_rviz', default_value='true'),

@@ -11,8 +11,8 @@ Complete ROS 2 workspace for the **Shaastra 2027 Caterpillar Autonomy Challenge 
 
 ![CAC 2027 Full-Cycle Simulation Preview](simulation/cac2027_preview.png)
 
-Demonstrates Starting-Zone **ArUco/AprilTag** markers (`ID 0` at `[0.0, -1.0, 0.45]`, `ID 1` at `[1.0, 0.0, 0.45]`), live wall-free mapping (`/map_filtered`), positive boulders (`+8 cm`, RED) and negative craters (`-8 cm`, BLUE) with inflation rings, and **1 complete Full Autonomy cycle (450 pts; `num_cycles:=2` = 600 pts)**:
-`STARTING_TAG_LOCK` → `SLALOM_TO_EXCAVATION` → `EXCAVATION_DWELL` → **`RETURN_DIRECT_TO_CONSTRUCTION`** (straight across Obstacle Zone avoiding boulders & craters!) → `BERM_APPROACH` (**inside** Construction Zone `y ≤ -3.50`) → `DUMP_DWELL` → `COMPLETE`.
+Demonstrates Starting-Zone **ArUco/AprilTag** markers (`ID 0` at `[0.0, -1.0, 0.45]`, `ID 1` at `[1.0, 0.0, 0.45]`), live wall-free mapping (`/map_filtered`), positive boulders (`+8 cm`, RED) and negative craters (`-8 cm`, BLUE) with `+8 cm` asymmetric crater rim margin, and **1 complete Full Autonomy cycle (450 pts; `num_cycles:=2` = 600 pts)** using the **`chassis_frame7` rear linear actuator + twin mud drums (`-0.61 m` behind `base_footprint`)**:
+`STARTING_TAG_LOCK` → `SLALOM_TO_EXCAVATION` → `EXCAVATION_TURN_BACK` (rear drums deep in Excavation Zone) → `EXC_LINEAR_DOWN` → `EXC_DRUM_DIG` (forward drum spin) → `EXC_LINEAR_UP` (raised carry, no bulldozing) → **`RETURN_DIRECT_TO_CONSTRUCTION`** (straight across Obstacle Zone avoiding boulders & craters) → `BERM_BACKSIDE_ALIGN` (rear drums positioned directly above PTB `(berm_x, berm_y)`) → `DUMP_REVERSE_DRUM` (reverse drum spin builds berm) → `DUMP_CLEAR_RAISE` → `COMPLETE`.
 
 - **Full Official Rulebook Audit (`new_PS_CAC_(2).pdf`):** [`docs/CAC2027_RULEBOOK_COMPLIANCE.md`](docs/CAC2027_RULEBOOK_COMPLIANCE.md)
 - **Multi-Iteration Planner Benchmark (10 Arenas):** [`docs/PATH_PLANNING_ITERATIONS.md`](docs/PATH_PLANNING_ITERATIONS.md) · ![4-Iteration Comparison](simulation/cac2027_iterations_comparison.png)
@@ -40,6 +40,7 @@ python3 scripts/render_cac_simulation.py
 > - Confirm encoder counts/signs with `ros2 run rover_hardware encoder_monitor`, then set `encoders_available: true` in `src/rover_config/config/hardware/odometry.yaml` so `base_controller` publishes `/odom`, `odom → base_footprint`, and `/joint_states`.
 > - Physically tilt the Gemini E mount down to **`18°`** (matching `sensor_extrinsics.yaml` & `rover_bot.urdf.xacro`). A flat (`0°`) mount at `0.62 m` creates a `~1.03 m` blind spot ahead of the wheels.
 > - When the Mega MPU6050 IMU is wired & verified, set `imu.available: true` in `imu.yaml` and `sensor_extrinsics.yaml` and pass `enable_external_imu:=true` (orientation/magnetometer remain hard-disabled!).
+> - Once the rear excavation board (linear actuator + twin drums) is wired to the Pi/serial bridge, set `mechanism.enabled: true` in `src/rover_config/config/hardware/motor_controller.yaml` so `base_controller` forwards `/mechanism/actuator` and `/mechanism/drum` (10 Hz, 0.5 s watchdog).
 
 ---
 
@@ -50,7 +51,7 @@ python3 scripts/render_cac_simulation.py
 | **No arena walls for SLAM / localization / collision avoidance** | Interior wall filter (`x ∈ [0.35, 8.65]`, `y ∈ [-4.65, -0.35]`), visual-only RTAB-Map (`Reg/Strategy: "0"`, no wall ICP), `arena_map_filter` masks `0.30 m` border → `/map_filtered`, Nav2 virtual `/arena/keepout_mask`. | `perception_params.yaml`, `rtabmap_params.yaml`, `arena_map_filter.py`, `arena_keepout_publisher.py` |
 | **No GPS / No Compass / Magnetometer** | `imu.yaml` has `use_magnetometer: false`; `base_controller_node.py` sets `orientation_covariance[0] = -1.0`; `ekf.yaml` sets all `imu0` orientation flags to `false`. | `imu.yaml`, `base_controller_node.py`, `ekf.yaml` |
 | **Starting-zone AprilTags only** | Single `tag36h11` markers (`size: 0.25 m`, `z = 0.45 m ≤ 0.60 m`) on the 2 starting-zone walls (`x = 0, y = -1.0` and `x = 1.0, y = 0.0`). Ignored outside Starting Zone. | `apriltag.yaml`, `apriltag_localizer.py` |
-| **Boulders & Craters (`-30 pt` penalty)** | RANSAC ground plane + boulder (`> +8 cm`) + crater (`< -8 cm` + depth drop-off lip) detection, `inflation_radius: 0.55 m` (`≥ 0.45 m`). | `terrain_core.py`, `terrain_obstacle_detector.py`, `nav2_params.yaml` |
+| **Boulders & Craters (`-30 pt` penalty)** | RANSAC ground plane + boulder (`> +8 cm`) + crater (`< -8 cm` + depth drop-off lip + `+8 cm` Nav2 rim dilation), `inflation_radius: 0.62 m` (`≥ 0.45 m`), Hybrid A\* soft-clearance planning. | `terrain_core.py`, `terrain_obstacle_detector.py`, `nav2_params.yaml` |
 | **Bandwidth ≤ `4,000 Kbps` avg** | `rmw_cyclonedds_cpp`, compressed RGB at 2 Hz, throttled RViz obstacle cloud at 2 Hz, `scripts/check_bandwidth.sh`. | `config/cyclonedds.xml`, `orbbec_gemini_e.launch.py`, `scripts/check_bandwidth.sh` |
 
 ---
@@ -91,12 +92,13 @@ colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
 source install/setup.bash
 
 # Offline simulation test (no camera or rover hardware required)
-ros2 launch rover_navigation cac_autonomy.launch.py sim:=true mode:=cac_cycle use_rviz:=true
+ros2 launch rover_navigation cac_autonomy.launch.py sim:=true mode:=cac_cycle berm_x:=1.00 berm_y:=4.25 num_cycles:=1 use_rviz:=true
 
 # Real hardware onboard (ESP32 + Mega + Orbbec Gemini E)
+ros2 launch rover_navigation cac_autonomy.launch.py mode:=cac_cycle berm_x:=1.00 berm_y:=4.25 num_cycles:=2 use_rviz:=false
 ros2 launch rover_navigation cac_autonomy.launch.py mode:=roam use_rviz:=false
 # Low-CPU Raspberry Pi 5 controller (Regulated Pure Pursuit)
-ros2 launch rover_navigation cac_autonomy.launch.py mode:=cac_cycle use_low_cpu_controller:=true use_rviz:=false
+ros2 launch rover_navigation cac_autonomy.launch.py mode:=cac_cycle berm_x:=1.00 berm_y:=4.25 use_low_cpu_controller:=true use_rviz:=false
 
 # Ground-station laptop RViz2
 ros2 launch rover_viz viz.launch.py
