@@ -591,7 +591,7 @@ def render_frame(f: dict, frame_idx: int, total_frames: int) -> Image.Image:
         px, py = w2p(ox, oy)
         pr = orad * SCALE
         if i in f['craters']:
-            ir = (orad + INFLATION_M) * SCALE
+            ir = (orad + INFLATION_M + 0.08) * SCALE
             draw.ellipse([px - ir, py - ir, px + ir, py + ir], fill=(52, 152, 240, 30), outline=(52, 152, 240, 135), width=2)
             draw.ellipse([px - pr, py - pr, px + pr, py + pr], fill=(22, 72, 138, 228), outline=(135, 210, 255), width=2)
             draw.ellipse([px - pr * 0.55, py - pr * 0.55, px + pr * 0.55, py + pr * 0.55], fill=(10, 35, 75, 245))
@@ -727,11 +727,11 @@ def render_frame(f: dict, frame_idx: int, total_frames: int) -> Image.Image:
     sy += 106
     draw.text((sx, sy), 'LEGEND', font=F_HDR, fill=C_MUTED)
     legend = [
-        (C_RED, 'Boulder (POS) + 0.50m inflation'),
-        (C_BLUE, 'Crater (NEG) + 0.50m inflation'),
+        (C_RED, 'Boulder (POS) + 0.50m margin'),
+        (C_BLUE, 'Crater (NEG) + 0.58m (+8cm rim)'),
         (C_CYAN, 'Outbound / Gemini E FOV (79 deg)'),
         (C_AMBER, 'Direct Return / Virtual Keepout'),
-        (C_GREEN, 'A* Path / ArUco Tag Lock'),
+        (C_GREEN, 'Iter-4 Path / ArUco Tag Lock'),
     ]
     ly = sy + 20
     for col, txt in legend:

@@ -150,6 +150,7 @@ class TerrainObstacleDetector(Node):
         self.declare_parameter('marker_lifetime_s', 0.75)
         self.declare_parameter('project_craters_to_nav2_z', True)
         self.declare_parameter('crater_nav2_virtual_z', 0.12)
+        self.declare_parameter('crater_nav2_inflation_dilation_m', 0.08)
 
         self.input_topic = str(self.get_parameter('input_cloud_topic').value)
         self.target_frame = str(self.get_parameter('target_frame').value)
@@ -158,6 +159,7 @@ class TerrainObstacleDetector(Node):
         self.marker_lifetime_s = float(self.get_parameter('marker_lifetime_s').value)
         self.project_craters_z = bool(self.get_parameter('project_craters_to_nav2_z').value)
         self.crater_virtual_z = float(self.get_parameter('crater_nav2_virtual_z').value)
+        self.crater_dilation_m = max(0.0, float(self.get_parameter('crater_nav2_inflation_dilation_m').value))
 
         self.cfg = TerrainConfig(
             min_range_m=float(self.get_parameter('min_range_m').value),
@@ -263,13 +265,21 @@ class TerrainObstacleDetector(Node):
         out_header.frame_id = self.target_frame
 
         # Always publish full-rate obstacle cloud for Nav2 costmaps (local DDS).
-        # Negative obstacles (craters) are optionally projected to positive Z on
-        # /perception/obstacles so Nav2's 2D ObstacleLayer marks them identically
-        # to boulders (true negative Z remains intact on /perception/craters).
+        # Negative obstacles (craters) are optionally projected to positive Z AND
+        # dilated outward (+0.08 m default, Iter-4 winning methodology) so Nav2's
+        # 2D ObstacleLayer protects against loose-sand crater rim collapse.
         nav2_obs = result.obstacle_points
         if self.project_craters_z and result.crater_points.shape[0] > 0:
             crater_proj = result.crater_points.copy()
             crater_proj[:, 2] = self.crater_virtual_z
+            if self.crater_dilation_m > 1e-3:
+                d = self.crater_dilation_m
+                offsets = np.array(
+                    [[0.0, 0.0, 0.0], [d, 0.0, 0.0], [-d, 0.0, 0.0], [0.0, d, 0.0], [0.0, -d, 0.0]],
+                    dtype=np.float32,
+                )
+                dilated = (crater_proj[:, None, :] + offsets[None, :, :]).reshape(-1, 3)
+                crater_proj = voxel_downsample(dilated, self.cfg.voxel_size_m)
             if result.boulder_points.shape[0] > 0:
                 nav2_obs = np.vstack([result.boulder_points, crater_proj])
             else:

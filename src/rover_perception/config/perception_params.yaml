@@ -56,8 +56,10 @@ terrain_obstacle_detector:
     # Project negative obstacles (craters) to positive Z in /perception/obstacles so
     # Nav2 ObstacleLayer marks craters identically to boulders (true negative Z stays
     # intact on /perception/craters for RViz2 visualization).
+    # Winning Iter-4 methodology: +0.08 m asymmetric rim dilation for dry-sand collapse.
     project_craters_to_nav2_z: true
     crater_nav2_virtual_z: 0.12
+    crater_nav2_inflation_dilation_m: 0.08
 
     # Rate control for <= 4,000 Kbps Wi-Fi telemetry budget
     viz_publish_rate_hz: 2.0

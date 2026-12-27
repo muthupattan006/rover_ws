@@ -126,10 +126,11 @@ def check_cac_rules() -> None:
 
     for nav_file in ('nav2_params.yaml', 'nav2_params_rpp.yaml'):
         nav = (WS_ROOT / 'src/rover_navigation/config' / nav_file).read_text()
-        if 'inflation_radius: 0.55' in nav and 'obstacle_max_range: 2.35' in nav and 'keepout_filter' in nav and '/map_filtered' in nav:
-            ok(f'{nav_file} enforces >=0.45 m inflation, 2.35 m Gemini E range, /map_filtered & keepout_filter')
+        radii = [float(x) for x in re.findall(r'inflation_radius:\s*([0-9.]+)', nav)]
+        if radii and all(r >= 0.45 for r in radii) and 'obstacle_max_range: 2.35' in nav and 'keepout_filter' in nav and '/map_filtered' in nav:
+            ok(f'{nav_file} enforces inflation_radius={radii} (>=0.45m), 2.35m range, /map_filtered & keepout_filter')
         else:
-            fail(f'{nav_file} missing required CAC 2027 / Gemini E constraints')
+            fail(f'{nav_file} missing required CAC 2027 / Gemini E constraints (radii={radii})')
 
     rtab = (WS_ROOT / 'src/rover_slam/config/rtabmap_params.yaml').read_text()
     if 'Reg/Strategy: "0"' in rtab and 'subscribe_scan: false' in rtab and 'Grid/RangeMax: "2.35"' in rtab:

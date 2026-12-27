@@ -1,0 +1,50 @@
+[
+  {
+    "iter": 1,
+    "name": "Baseline Grid A* (0.38m)",
+    "success_rate": 100.0,
+    "avg_dist": 15.09617979236269,
+    "avg_turn": 17.51437904376312,
+    "avg_min_b": 0.40326878079886735,
+    "avg_min_c": 0.4136377759386435,
+    "avg_min_w": 0.9039999999999997,
+    "collisions": 0,
+    "avg_score": 450.0
+  },
+  {
+    "iter": 2,
+    "name": "Uniform A* + Naive Smooth (0.48m)",
+    "success_rate": 100.0,
+    "avg_dist": 14.511448279218005,
+    "avg_turn": 2.9527220405970147,
+    "avg_min_b": 0.4402062997885743,
+    "avg_min_c": 0.47445145856017845,
+    "avg_min_w": 0.9153924765542719,
+    "collisions": 0,
+    "avg_score": 450.0
+  },
+  {
+    "iter": 3,
+    "name": "Soft-Clearance A* + Safe Smooth",
+    "success_rate": 100.0,
+    "avg_dist": 16.737013188613286,
+    "avg_turn": 5.488073658472811,
+    "avg_min_b": 0.6714458360814205,
+    "avg_min_c": 0.9036202819381396,
+    "avg_min_w": 0.8270737919911625,
+    "collisions": 0,
+    "avg_score": 450.0
+  },
+  {
+    "iter": 4,
+    "name": "Hybrid A* (x,y,theta) + Crater Margin (+0.08m)",
+    "success_rate": 100.0,
+    "avg_dist": 16.25217536289933,
+    "avg_turn": 4.79493913829857,
+    "avg_min_b": 0.5556028841434488,
+    "avg_min_c": 0.8507188353842932,
+    "avg_min_w": 0.82426815711367,
+    "collisions": 0,
+    "avg_score": 450.0
+  }
+]

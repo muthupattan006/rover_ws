@@ -15,9 +15,11 @@ Demonstrates Starting-Zone **ArUco/AprilTag** markers (`ID 0` at `[0.0, -1.0, 0.
 `STARTING_TAG_LOCK` → `SLALOM_TO_EXCAVATION` → `EXCAVATION_DWELL` → **`RETURN_DIRECT_TO_CONSTRUCTION`** (straight across Obstacle Zone avoiding boulders & craters!) → `BERM_APPROACH` (**inside** Construction Zone `y ≤ -3.50`) → `DUMP_DWELL` → `COMPLETE`.
 
 - **Full Official Rulebook Audit (`new_PS_CAC_(2).pdf`):** [`docs/CAC2027_RULEBOOK_COMPLIANCE.md`](docs/CAC2027_RULEBOOK_COMPLIANCE.md)
+- **Multi-Iteration Planner Benchmark (10 Arenas):** [`docs/PATH_PLANNING_ITERATIONS.md`](docs/PATH_PLANNING_ITERATIONS.md) · ![4-Iteration Comparison](simulation/cac2027_iterations_comparison.png)
 
 Re-render anytime with:
 ```bash
+python3 scripts/benchmark_planners.py
 python3 scripts/render_cac_simulation.py
 ```
 
