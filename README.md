@@ -4,6 +4,22 @@ Complete ROS 2 workspace for the **Shaastra 2027 Caterpillar Autonomy Challenge 
 
 ---
 
+## Full-Cycle Mapping & Navigation Simulation
+
+- **Simulation Video (MP4):** [`simulation/cac2027_full_cycle_sim.mp4`](simulation/cac2027_full_cycle_sim.mp4)
+- **Keyframe Montage:**
+
+![CAC 2027 Full-Cycle Simulation Preview](simulation/cac2027_preview.png)
+
+Demonstrates Starting-Zone **ArUco/AprilTag** markers (`ID 0` at `[0.0, -1.0, 0.45]`, `ID 1` at `[1.0, 0.0, 0.45]`), live wall-free mapping (`/map_filtered`), red boulder (`+8 cm`) and blue crater (`-8 cm`) detection with `0.55 m` inflation rings, and **1 complete cycle**: `STARTING_TAG_LOCK` → `SLALOM_TO_EXCAVATION` → `EXCAVATION_DWELL` → `RETURN_TO_CONSTRUCTION` → `APRILTAG_DRIFT_RELOCK` → `BERM_APPROACH` → `COMPLETE`.
+
+Re-render anytime with:
+```bash
+python3 scripts/render_cac_simulation.py
+```
+
+---
+
 ## Hardware Configuration (Aligned With `rover_config`)
 
 | Subsystem | Actual Hardware & Settings | Source File |
