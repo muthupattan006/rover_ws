@@ -1,0 +1,83 @@
+# =============================================================================
+# MOTOR CONTROLLER (2026-12-25: team wiring, TWO boards on the Pi's USB)
+#   ESP32 Dev Module (firmware/esp32_drive_bridge): 4x BTS7960 = motors only
+#     BTS1 Front Left (single)  BTS2 Front Right (single)
+#     BTS3 Centre+Rear Left (pair)  BTS4 Centre+Rear Right (pair)    (team names = CAD names)
+#   Arduino Mega 2560 (firmware/mega_rover_bridge): 6 encoders + IMU (IMU not connected yet)
+#   Excavation (drums, linear actuator): separate, not driven from the Pi yet.
+#   6x PGM45775-99.5K (12 V, 50 RPM, 392.4 N-cm planetary 775 motor)
+#   encoders: 6x OE-775 two-channel Hall, 7 PPR (team code: CPR_MOTOR 28 = 7 x 4)
+#   (Old plan: ESP32 + Cytron MDD10A, firmware/esp32_motor_bridge: driver esp32_serial.)
+# Values marked PLACEHOLDER are not known yet: fill them in during the field test.
+# =============================================================================
+motor_controller:
+  driver: esp32_mega                 # ESP32 motors + Mega encoders; mock = no hardware (desk tests)
+  model: BTS7960
+  boards: 4                          # FL, FR single; centre+rear paired per side
+  layout: paired
+  microcontroller: ESP32 Dev Module (motors) + Arduino Mega 2560 (encoders, IMU)
+  # The boards' 'left' = CAD-left wheels (FL ML RL; CAD front = drum end). The rover drives
+  # CAMERA END FIRST, so those wheels are on the ROVER's right: swap. CHECK on the stand (wheels up):
+  #   'w' rolls the wheels drum-end first  -> invert_left: true AND invert_right: true
+  #   then 'a' turns the rover RIGHT (seen from behind the camera) -> swap_sides: false
+  swap_sides: true
+  connect_timeout_s: 6.0             # both boards reboot when the port opens (~2 s)
+
+  # Serial link. Prefer the stable by-path name of the USB port (ls -l /dev/serial/by-path/):
+  # the RPLIDAR and many ESP32 boards both use the CP2102 USB-UART (same VID:PID).
+  # Ports: ls -l /dev/serial/by-id/ shows both boards by name; use those paths (they never swap).
+  serial_port: /dev/ttyUSB0          # ESP32 (CP2102/CH340 USB chip -> ttyUSB*)
+  encoder_port: /dev/ttyACM0         # Arduino Mega (genuine -> ttyACM*, CH340 clone -> ttyUSB*)
+  baudrate: 115200                   # = firmware SERIAL_BAUD
+
+  # pwm      : open loop, works before encoders are calibrated (start here)
+  # velocity : closed loop on the ESP32 only (mega_rover_bridge: pwm only for now)
+  control_mode: pwm
+
+  # Motor datasheet (PGM45775-99.5K): 12 V DC, rated torque 392.4 N-cm (40.0 kg-cm),
+  # rated speed 50 RPM, rated current 4.28 A, rated power 50.97 W, gear 99.5:1.
+  # No-load speed and stall current: NOT given -> PLACEHOLDER.
+  motor_voltage: 12.0
+  rated_torque_ncm: 392.4
+  rated_current_a: 4.28
+  rated_power_w: 50.97
+  stall_current_a: null              # PLACEHOLDER (measure or ask the vendor)
+  no_load_rpm: null                  # PLACEHOLDER (> 50 RPM)
+  gear_ratio: 99.5
+  rated_output_rpm: 50               # at rated load
+  max_wheel_speed_rad_s: 5.236       # 50 RPM. Used to scale PWM: duty = w / this
+  # Hard cap on the PWM duty sent in pwm mode (permille). First tests: 600 (60 %).
+  max_duty_permille: 600
+  encoder_model: OE-775
+  encoder_ppr: 7                     # team encoder code (CPR_MOTOR 28 = 7 PPR x4)
+  # Counts per WHEEL revolution with x4 decoding = 4 * PPR * 99.5 -> 1194 (3 PPR) or 2786 (7 PPR).
+  # MEASURE it: ros2 run rover_hardware encoder_monitor --port <port> --turns 10
+  counts_per_wheel_rev: 2786         # 28 x 99.5 from the team code; CONFIRM with the 't' 10-turn test
+  # EXTRA encoder polarity, order FL ML RL FR MR RR (the Mega already applies DIR_SIGN).
+  # Use the spin test to get the values:
+  #   ros2 run rover_hardware encoder_monitor --port <port> --spin-test 250
+  encoder_signs: [1, 1, 1, 1, 1, 1]
+  # Ignore a broken/unwired encoder (each side needs >= 1 true)
+  encoder_mask: [true, true, true, true, true, true]
+  velocity_window_s: 0.1             # speed estimate window (low-resolution encoders)
+  feedback_timeout_s: 0.3            # odometry paused if no encoder report for this long
+  # Velocity loop gains (control_mode: velocity). Feed-forward is computed from
+  # max_wheel_speed_rad_s and counts_per_wheel_rev. kp/ki: PLACEHOLDER, tune on the stand.
+  velocity_kp: 0.05                  # permille duty per count/s of error
+  velocity_ki: 0.2
+  invert_left: false                 # set after the spin test if a side rolls backward
+  invert_right: false
+
+mechanism:                           # /mechanism/drum, /mechanism/actuator -> D/A serial commands
+  enabled: false                     # excavation is not on the Pi's boards yet
+  max_duty: 0.6                      # cap on drum / actuator duty (0..1); first tests
+  cmd_timeout_s: 0.5                 # zero if no command for this long
+
+base_controller:
+  cmd_timeout_s: 0.5                 # motors stop if /cmd_vel older than this (ESP32: 0.3 s more)
+  control_rate_hz: 20.0
+  max_linear_speed: 0.15             # [m/s] first field test: keep it slow (later 0.30)
+  max_angular_speed: 0.6             # [rad/s]
+  max_linear_accel: 0.4              # [m/s^2]
+  max_angular_accel: 1.2             # [rad/s^2]
+  enable_on_start: false             # motors require explicit ~/enable service call

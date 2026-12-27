@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CycloneDDS profile for robot <-> laptop operation over Wi-Fi.
+  Use:  export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+        export CYCLONEDDS_URI=file://$(ros2 pkg prefix rover_config)/share/rover_config/config/dds/cyclonedds.xml
+  Edit <NetworkInterface name="..."/> to your Wi-Fi interface (see `ip -br addr`).
+  Nothing in this repository applies this automatically.
+-->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General>
+      <Interfaces>
+        <NetworkInterface autodetermine="true" priority="default" multicast="default"/>
+      </Interfaces>
+      <AllowMulticast>default</AllowMulticast>
+      <MaxMessageSize>65500B</MaxMessageSize>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>50</MaxAutoParticipantIndex>
+      <!-- If multicast is blocked on the competition router, list peers explicitly:
+      <Peers>
+        <Peer address="192.168.1.10"/>
+        <Peer address="192.168.1.20"/>
+      </Peers>
+      -->
+    </Discovery>
+  </Domain>
+</CycloneDDS>

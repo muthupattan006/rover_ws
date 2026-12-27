@@ -1,0 +1,33 @@
+# =============================================================================
+# CATERPILLAR AUTONOMY CHALLENGE ARENA (from the CAC rulebook diagram; approximate).
+#
+# Frame "arena" (right-handed, z up):
+#   origin = top-left corner of the Starting Zone in the rulebook diagram
+#   +x     = along the 9 m length, toward the excavation zone
+#   +y     = toward the TOP of the diagram, so the arena spans y in [-5, 0]
+# The rulebook gives the berm as (X, Y) with Y measured DOWNWARD from the same
+# corner, therefore  arena_y = -Y_rulebook.
+#
+# This file describes ZONES only. It must never contain obstacle positions:
+# CAC Autonomy rule 6 forbids uploading obstacle locations.
+# =============================================================================
+arena:
+  length: 9.0
+  width: 5.0
+  sand_depth: 0.30
+  zones:
+    starting:     {min_x: 0.0, max_x: 2.0, min_y: -2.0, max_y: 0.0}
+    construction: {min_x: 0.0, max_x: 2.0, min_y: -5.0, max_y: -3.5}
+    obstacle:     {min_x: 2.0, max_x: 7.5, min_y: -5.0, max_y: 0.0}
+    excavation:   {min_x: 7.5, max_x: 9.0, min_y: -5.0, max_y: 0.0}
+  berm_target:
+    rulebook_xy: [1.0, 4.25]         # (X, Y) as printed — REPLACE with Pre-Task Briefing values
+    center: [1.0, -4.25]             # arena frame
+    size: [1.25, 0.9]
+  obstacle_specs:                    # rulebook ranges, used for parameter tuning only
+    boulder_diameter: [0.30, 0.40]
+    crater_width_max: 0.50
+  fiducials:                         # allowed only in the starting zone, <= 60 cm high, <= 25x25 cm
+    allowed: true
+    max_height: 0.60
+    max_size: 0.25

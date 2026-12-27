@@ -1,0 +1,19 @@
+# IMU — 2026-12-23: wired to the ARDUINO MEGA (SDA = pin 20, SCL = pin 21; NOT A4/A5, those are
+# Uno pins). The Mega reads it and sends raw values on the serial link; base_controller publishes
+# /imu/data_raw (gyro_bias_tracker removes the gyro bias). Model: MPU6050 family assumed (CONFIRM):
+# the Mega prints imu=0x68 (MPU6050), 0x70 (MPU6500), 0x71 (MPU9250) or imu=none at start.
+# NO magnetometer is used (CAC rule). Old option: IMU on the Pi I2C bus (driver mpu6050_node).
+imu:
+  available: false                   # set true when mounted and tested
+  model: MPU6050
+  driver: mega_serial                # read by the Mega (firmware/mega_rover_bridge); mpu6050 = on the Pi
+  on_serial: true                    # base_controller publishes imu/data_raw from the Mega
+  accel_lsb_per_g: 8192.0            # firmware sets +-4 g
+  gyro_lsb_per_dps: 65.5             # firmware sets +-500 dps
+  topic: /imu/data
+  frame_id: imu_link
+  rate_hz: 50.0
+  i2c:
+    bus: 1
+    address: 0x68                    # 0x69 if AD0 is pulled high
+  use_magnetometer: false            # MUST stay false (CAC navigation protocol rule 4)

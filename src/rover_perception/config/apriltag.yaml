@@ -1,0 +1,51 @@
+# apriltag_ros configuration for CAC 2027
+#
+# CAC 2027 Fiducial Rules:
+#   - Single AprilTag / ArUco marker (max 25 cm x 25 cm)
+#   - Mounted <= 60 cm high on the 2 STARTING-ZONE perimeter walls ONLY
+#   - Used strictly for initial localization lock in the Starting Zone and
+#     periodic drift correction when returning.
+/**:
+  ros__parameters:
+    image_transport: raw
+    family: 36h11
+    size: 0.25                # Max allowed tag edge length (meters)
+    max_hamming: 0            # Reject noisy false positives
+    profile: false
+    z_up: true
+
+    detector:
+      threads: 2
+      decimate: 1.5
+      blur: 0.0
+      refine: true
+      sharpening: 0.25
+      debug: false
+
+    # Only the 2 permitted starting-zone wall markers (tag ID 0 and tag ID 1)
+    tag:
+      ids: [0, 1]
+      frames: [apriltag_start_wall_a, apriltag_start_wall_b]
+      sizes: [0.25, 0.25]
+
+# World poses of the 2 starting-zone AprilTags in the `map` frame (9.0 m x 5.0 m arena).
+# Tag centers at z = 0.45 m (well under the 0.60 m height cap).
+# Orientation convention: tag +Z faces INTO the arena away from the wall.
+apriltag_localizer:
+  ros__parameters:
+    map_frame: "map"
+    odom_frame: "odom"
+    base_frame: "base_footprint"
+    starting_zone_x_max: 2.35         # Allow lock/re-lock only inside/entering Starting Zone
+    max_tag_detection_range_m: 3.50
+    max_tag_height_m: 0.60            # Rule check
+    correction_alpha: 0.65            # Smooth drift correction blending factor
+    min_relock_interval_s: 2.0
+    publish_initialpose: true
+    tag_ids: [0, 1]
+    tag_frames: ["apriltag_start_wall_a", "apriltag_start_wall_b"]
+    # Format per tag: [x, y, z, roll, pitch, yaw] in map frame
+    # Wall A: x = 0.0 m (back wall of Starting Zone, y in [-2, 0]), normal points +X into arena
+    # Wall B: y = 0.0 m (top wall of Starting Zone, x in [0, 2]), normal points -Y into arena
+    tag_0_pose: [0.0, -1.00, 0.45, 0.0, 1.5708, 0.0]
+    tag_1_pose: [1.00, 0.00, 0.45, 1.5708, 0.0, 0.0]

@@ -1,0 +1,142 @@
+# =============================================================================
+# SENSOR EXTRINSICS — mounting pose of every sensor relative to base_link.
+# xyz in metres, rpy in radians (roll, pitch, yaw; fixed-axis XYZ, REP-103).
+# Consumed by rover_description (xacro) -> robot_state_publisher -> /tf_static.
+# Never duplicate these numbers in source code.
+# =============================================================================
+sensor_extrinsics:
+  lidar:
+    enabled: false                  # 2026-11-30: LiDAR dropped for now, camera took its shelf spot
+    frame: lidar_link
+    xyz: [0.3197, -0.0057, 0.0537]  # CAD "lidar" part origin
+    rpy: [0.0, 0.0, 0.0]            # yaw MUST be checked: RPLIDAR 0° vs robot forward
+    provenance: cad_unverified
+
+  camera:
+    enabled: true
+    frame: camera_link              # lens centre on the camera front face (x forward); optical frame derived
+    # MOUNT (2026-11-30): camera on a post standing on the front shelf where the LiDAR was
+    # (mount_style: post). The 2026-11-27 under-shelf clamp is still available: mount_style: clamp,
+    # xyz [0.405, 0.0, -0.040], rpy [0, 0.35, 0] (~0.32 m above ground). CAD "pycam" is not used.
+    # MOUNT (2026-12-21, CAD chassis_frame7): camera on a plate on the actuator tower face at the end
+    # opposite the mud drums = the rover's driving front, looking forward and 26 deg down.
+    # Frame: base_link of rover_description (x = rover front = camera end, origin 0.085 m above the
+    # ground at the wheel-centre midpoint); the simulator converts it to the CAD frame.
+    # Previous mount (old rover_bot CAD): mount_style post, xyz [0.350, 0.0, 0.190], rpy [0, 0.45, 0].
+    mount_style: bracket
+    # MEASURED 2026-12-25 on the built rover (team): lens centre 620 mm above the floor, 330 mm
+    # forward of the middle of the rover (taken as the middle-wheel axle, 0.032 m ahead of the
+    # base_footprint origin), 135 mm from the chassis LEFT edge (left seen from behind the camera;
+    # chassis 346 mm wide in CAD -> 173 - 135 = 38 mm left of centre), camera FLAT for now (team plan:
+    # positive obstacles + mapping first, tilt later for craters).
+    # x = 0.032 + 0.330, y = +0.038, z = 0.620 - 0.085 (base_link height).
+    xyz: [0.362, 0.038, 0.535]
+    rpy: [0.0, 0.314159, 0.0]       # 18 deg downward tilt (+pitch = looking down) for craters + boulders
+    provenance: measured_pos_18deg_tilt # position measured 2026-12-25; pitch set to 18 deg (see CAC 2027)
+    bracket:
+      face_x: 0.296                 # tower face (CAD base_link mesh x 0.088), base_link frame
+      thickness: 0.004
+    post:
+      shelf_top_z: 0.0125           # top of the front shelf (bottom of the CAD lidar part)
+      width: 0.020
+    body_size: [0.025, 0.090, 0.025]   # fallback only: each camera model block has its own body_size
+    # 2026-11-30: the real camera is ONE STEREO camera (two lenses, no depth chip); depth is computed
+    # by stereo matching (depth_estimation/stereo_depth) on the robot AND in the simulator.
+    # 2026-12-01: candidate camera = Hiwonder Aurora930 Pro (structured-light RGB-D), block `rgbd` below.
+    # 2026-12-03: camera ORDERED = Orbbec Gemini E (active stereo IR RGB-D), block `gemini_e` below.
+    model: gemini_e                 # 'gemini_e' (Orbbec Gemini E, ordered) | 'stereo' (Waveshare AR0144) |
+                                    # 'rgbd' (Aurora930 Pro) | 'depth' (old ideal depth + synthetic noise)
+    gemini_e:                       # Orbbec Gemini E, model G102200000, VID/PID 0x2BC5/0x065C
+      # SOURCE: ORBBEC Datasheet Gemini E v1.1 (orbbec3d.com, read 2026-12-03) + orbbec.com product page.
+      #   Active Stereo IR, 940 nm, Orbbec MX6000 ASIC, IR global shutter, colour ROLLING shutter.
+      #   Depth 0.2-2.5 m, H79 x V62 deg; 640x480 / 512x384 / 480x360 ... @ 5-30 fps, 1024x768 @ 5/10 fps,
+      #   format Y11/Y12. Precision "<= 1% @ 1m, 1.1% @ 2m (81% ROI)".
+      #   RGB MJPEG/YUYV 16:9 (1920x1080, 1280x720, 640x360, 320x180) H84.3 x V53.6 deg;
+      #   4:3 (1440x1080, 1280x960, 640x480, 320x240) H67 x V53.6 deg; 5-30 fps. D2C supported.
+      #   No IMU, no trigger. USB 2.0 Type-C data + power, avg < 2.3 W (peak 5 W). 10-40 C,
+      #   "Indoor/Semi-Outdoor". 89.82 x 25.10 x 25.10 mm, 88.3 g. Mount: bottom M3, rear 2 x M3.
+      # NOT STATED: IR baseline, positions of IR cameras / projector / RGB on the front face, sunlight
+      #   performance. The sim puts colour and depth at the SAME optical centre (camera_optical_frame);
+      #   the real colour<->depth extrinsics come from the device calibration (SDK / D2C).
+      model_name: Orbbec Gemini E
+      body_size: [0.0251, 0.0898, 0.0251]  # depth (x), width (y), height (z) [m]
+      depth:
+        width: 640                  # datasheet: "Up to 30 fps at 640X480"
+        height: 480
+        hfov_rad: 1.3788            # 79 deg; Gazebo square pixels -> 4:3 gives V63.4 (spec 62)
+        rate_hz: 30.0
+        min_depth_m: 0.20
+        max_depth_m: 2.50
+      color:
+        width: 1280                 # 16:9 mode (datasheet lists 1280x720 @ 5-30 fps MJPEG)
+        height: 720
+        hfov_rad: 1.4713            # 84.3 deg; 16:9 -> V53.9 (spec 53.6)
+        rate_hz: 30.0
+      depth_profiles: gemini_e_depth_profiles.yaml   # rover_simulation/config
+      provenance: datasheet_unverified   # nothing measured on the physical unit yet
+    stereo:                         # Waveshare AR0144 Stereo USB Camera (A), SKU 32695 (2026-12-01)
+      # SOURCES (read 2026-12-01): waveshare.com product page + wiki "AR0144_Stereo_USB_Camera_(A)".
+      #   sensor AR0144 x2, 1/4", 1 MP, EFL 2.88 mm, F2.2, fixed focus, distortion < 0.2 %, 650 nm IR
+      #   filter, FOV 74 (D) / 65 (H) / 43 (V) deg, baseline 52 mm, same-frame synchronised output,
+      #   USB 2.0 Type-C, MJPG + YUY2, 5 V +-5 %, 66 x 30 x 17.72 mm, 0-50 C.
+      # NOT STATED by Waveshare: colour or mono, pixel size, current. Global shutter: product page
+      #   only (the AR0144 sensor family is global shutter). Whether the listed sizes (2560x720,
+      #   1280x720 ...) are the side-by-side frame or per eye is NOT stated; 2560x720 = 2 x 1280x720
+      #   is an inference. Wiki and product page list different mode tables (wiki: MJPG 60 fps at
+      #   2560x720; product page: 30 fps).
+      model_name: Waveshare AR0144 Stereo USB Camera (A)
+      body_size: [0.01772, 0.066, 0.030]   # depth (x), width (y), height (z) [m]
+      baseline_m: 0.052
+      hfov_rad: 1.1345              # 65 deg. Gazebo renders SQUARE pixels: vertical FOV follows from the
+                                    # aspect ratio (1280x720 -> 39.4 deg, spec says 43 deg); see intrinsics
+      width: 1280                   # per eye
+      height: 720
+      rate_hz: 30.0
+      profile: A                    # active capture profile (below); launch arg camera_profile overrides
+      profiles:                     # per-eye SIMULATION profiles. Only A (2560x720 side-by-side @30 fps
+        A: {width: 1280, height: 720, rate_hz: 30.0}    # MJPG) maps clearly to a listed mode. B-D take
+        B: {width: 1280, height: 720, rate_hz: 60.0}    # listed sizes as PER EYE, which Waveshare does
+        C: {width: 640, height: 480, rate_hz: 60.0}     # not confirm (they may be the combined frame,
+        D: {width: 640, height: 360, rate_hz: 120.0}    # i.e. half width per eye). Verify on the unit.
+      intrinsics:                   # PROVISIONAL, from the published FOV (not calibrated):
+        fx: 1004.4                  # 640 / tan(65 deg / 2)
+        fy_spec: 914.8              # 360 / tan(43 deg / 2): implies non-square pixels, which the sim
+                                    # cannot render; the sim uses fy = fx (square pixels). The real value
+                                    # comes from checkerboard calibration. (EFL 2.88 mm / 3 um AR0144
+                                    # pixel = 960 px is a second estimate.)
+        cx: 640.0
+        cy: 360.0
+      image_noise_std: 0.0          # Gazebo-side noise OFF: the camera model node adds it (profiles)
+      provenance: datasheet_unverified   # nothing measured on a physical unit
+    rgbd:                           # Hiwonder Aurora930 Pro (Deptrum Aurora 930), structured light
+      # SOURCES: user spec sheet + wiki.hiwonder.com Aurora930-Pro intro (read 2026-12-01).
+      # Documentation conflicts: FOV 74x51 deg (product page) vs 71x46 (wiki); min range 0.15 vs 0.30 m;
+      # 12 fps vs 5-15 fps. Chosen (user): 640x400, 74x51 deg, 12 fps, 0.30-3.0 m. All configurable.
+      model_name: Hiwonder Aurora930 Pro
+      body_size: [0.0207, 0.0765, 0.0218]   # depth (x), width (y), height (z) [m]: 20.7 x 76.5 x 21.8 mm
+      baseline_m: 0.040             # IR camera <-> dot projector (structured light), informational
+      width: 640                    # depth AND (provisional) colour resolution; alt. 320 x 240
+      height: 400
+      hfov_rad: 1.2915              # 74 deg. Gazebo derives vertical FOV from the aspect ratio:
+                                    # 640x400 -> 50.4 deg (spec 51 deg, i.e. within rounding)
+      rate_hz: 12.0
+      min_depth_m: 0.30
+      max_depth_m: 3.0
+      # Colour stream: the wiki repeats the depth row (640x400, H71 x V46) for colour, so the real RGB
+      # FOV / max resolution / mounting offset are NOT verified. PROVISIONAL: colour shares the depth
+      # optics and frame (as if hardware-registered, D2C). The device outputs NV12; ROS consumers here
+      # use rgb8/bgr8, so the real driver output must be converted. Gazebo publishes rgb8.
+      color_provisional: true
+      provenance: datasheet_unverified   # nothing measured on a physical unit
+    clamp:                          # L-bracket under the shelf (CAD chassis frame)
+      shelf_underside_z: 0.007      # underside of the front LiDAR shelf in the CAD mesh
+      flange_x: 0.360               # centre of the bolting flange under the shelf
+      flange_size: [0.050, 0.080, 0.004]
+      thickness: 0.004
+
+  imu:
+    enabled: false                  # no IMU confirmed yet
+    frame: imu_link
+    xyz: [0.0, 0.0, 0.263]          # PLACEHOLDER: chassis centre of CAD chassis_frame7 (base_link frame)
+    rpy: [0.0, 0.0, 0.0]            # PLACEHOLDER
+    provenance: placeholder

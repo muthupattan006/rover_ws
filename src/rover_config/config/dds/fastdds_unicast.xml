@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Fast DDS profile with explicit unicast peers (for networks where multicast
+  discovery fails). Use:
+    export FASTRTPS_DEFAULT_PROFILES_FILE=$(ros2 pkg prefix rover_config)/share/rover_config/config/dds/fastdds_unicast.xml
+  Replace the PLACEHOLDER addresses with the robot and laptop IPs.
+-->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <participant profile_name="rover_unicast" is_default_profile="true">
+    <rtps>
+      <builtin>
+        <initialPeersList>
+          <locator><udpv4><address>192.168.0.101</address></udpv4></locator>
+          <locator><udpv4><address>192.168.0.102</address></udpv4></locator>
+        </initialPeersList>
+      </builtin>
+    </rtps>
+  </participant>
+</profiles>

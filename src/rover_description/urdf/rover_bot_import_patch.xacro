@@ -1,0 +1,73 @@
+<?xml version="1.0"?>
+<!--
+  Drop-in overlay snippet for integrating your existing remote/rover_bot/urdf/rover_bot.urdf
+  into CAC 2027 without modifying your chassis / rocker / bogie / wheel / pycam.STL / lidar.STL links.
+
+  Usage:
+    1. Copy your remote/rover_bot/urdf/rover_bot.urdf and meshes/ into rover_description/.
+    2. Replace mesh paths with: package://rover_description/meshes/<file>.STL
+    3. Create a wrapper xacro that includes both files:
+         <xacro:include filename="$(find rover_description)/urdf/rover_bot.urdf"/>
+         <xacro:include filename="$(find rover_description)/urdf/rover_bot_import_patch.xacro"/>
+    4. Adjust base_to_footprint_z, camera_x/y/z, and camera_pitch_deg to match your CAD.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rover_bot_cac_patch">
+
+  <xacro:arg name="base_to_footprint_z" default="0.085"/>
+  <xacro:arg name="camera_x" default="0.362"/>
+  <xacro:arg name="camera_y" default="0.038"/>
+  <xacro:arg name="camera_z" default="0.535"/>
+  <xacro:arg name="camera_pitch_deg" default="18.0"/>
+
+  <!-- Adjust parent/child if your URDF root link is named differently from base_link -->
+  <link name="base_footprint"/>
+  <joint name="base_footprint_to_base_link" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 $(arg base_to_footprint_z)" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Orbbec Gemini E (89.82 x 25.10 x 25.10 mm, Active Stereo IR, NO IMU) -->
+  <link name="camera_link">
+    <visual>
+      <geometry><box size="0.0251 0.08982 0.0251"/></geometry>
+      <material name="gemini_e_dark">
+        <color rgba="0.15 0.18 0.22 1.0"/>
+      </material>
+    </visual>
+  </link>
+  <joint name="camera_link_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="$(arg camera_x) $(arg camera_y) $(arg camera_z)"
+            rpy="0 ${$(arg camera_pitch_deg) * pi / 180.0} 0"/>
+  </joint>
+
+  <link name="camera_depth_frame"/>
+  <joint name="camera_depth_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_depth_frame"/>
+    <origin xyz="0.012 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_depth_optical_frame"/>
+  <joint name="camera_depth_optical_joint" type="fixed">
+    <parent link="camera_depth_frame"/>
+    <child link="camera_depth_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2.0} 0 ${-pi/2.0}"/>
+  </joint>
+
+  <link name="camera_color_frame"/>
+  <joint name="camera_color_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_color_frame"/>
+    <origin xyz="0.012 0.015 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_color_optical_frame"/>
+  <joint name="camera_color_optical_joint" type="fixed">
+    <parent link="camera_color_frame"/>
+    <child link="camera_color_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2.0} 0 ${-pi/2.0}"/>
+  </joint>
+</robot>

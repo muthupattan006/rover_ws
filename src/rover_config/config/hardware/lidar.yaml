@@ -1,0 +1,27 @@
+# RPLIDAR A1M8 — driver: rplidar_ros (Slamtec, ros2 branch; v2.1.x on Humble/Jazzy).
+# Values below are the A1M8 datasheet/driver defaults, not robot-specific facts,
+# except serial_port which is a PLACEHOLDER until the udev rule is installed.
+lidar:
+  model: RPLIDAR_A1M8
+  driver_package: rplidar_ros
+  driver_executable: rplidar_composition
+  channel_type: serial
+  # PLACEHOLDER. Prefer /dev/serial/by-path/... (RPLIDAR and ESP32 may both be CP2102 = same VID:PID)
+  serial_port: /dev/ttyUSB1
+  serial_baudrate: 115200            # A1 series baudrate
+  frame_id: lidar_link
+  inverted: false
+  angle_compensate: true
+  scan_mode: Sensitivity             # A1M8 modes: Standard, Express, Boost, Sensitivity (firmware dependent)
+  expected_rate_hz: 7.0              # A1M8 nominal 5.5–10 Hz depending on motor speed
+  # ---- scan_filter_node (lidar_processing) ----
+  filter:
+    range_min: 0.15                  # A1M8 min range ~0.15 m
+    range_max: 6.0                   # rule: walls may not be used -> keep this <= arena-scale; see docs
+    # Angular sectors (rad, lidar frame, 0 = forward, CCW) blocked by the robot's own structure.
+    # CAD-DERIVED: the chassis rises above the scan plane behind the LiDAR (101..258 deg).
+    # VERIFY on the real robot (and adjust if the LiDAR is not mounted with 0 deg forward).
+    self_mask_sectors: [[1.763, 4.503]]
+    # Returns inside this rectangle (LiDAR frame: x fwd, y left) are the rover itself.
+    # CAD-DERIVED from the chassis outline; verify on the robot.
+    self_box: [-0.65, 0.07, -0.30, 0.32]

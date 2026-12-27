@@ -1,0 +1,101 @@
+# robot_localization EKF configuration for CAC 2027
+#
+# JUDGE INSPECTION COMPLIANCE SUMMARY:
+#   - NO GPS / GNSS input configured.
+#   - NO COMPASS / MAGNETOMETER input configured.
+#   - Orbbec Gemini E has NO onboard IMU (no accel/gyro/mag).
+#   - Default fusion uses wheel odometry (/odom) + RGB-D visual odometry
+#     (/rtabmap/rgbd_odom) ONLY.
+#   - If an external 6-DoF IMU (gyro + accel only) is mounted later, enable it via
+#     `ekf_filter_node_with_imu` below. Notice roll/pitch/yaw orientation entries
+#     are ALL `false` so NO magnetometer/compass heading can ever be fused.
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.25
+    two_d_mode: true
+    publish_tf: true
+    publish_acceleration: false
+    print_diagnostics: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    # State vector ordering:
+    # [x, y, z,
+    #  roll, pitch, yaw,
+    #  vx, vy, vz,
+    #  vroll, vpitch, vyaw,
+    #  ax, ay, az]
+
+    # odom0: 6-wheel rocker-bogie wheel encoders / skid-steer odometry
+    odom0: /odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10
+
+    # odom1: RTAB-Map RGB-D visual odometry (Orbbec Gemini E)
+    odom1: /rtabmap/rgbd_odom
+    odom1_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom1_differential: false
+    odom1_relative: false
+    odom1_queue_size: 10
+
+# Optional profile when an external 6-DoF IMU (GYRO + ACCEL ONLY) is attached.
+# Magnetometer / compass heading MUST be disabled both at sensor driver level AND
+# here (absolute roll/pitch/yaw all forced to false).
+ekf_filter_node_with_imu:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.25
+    two_d_mode: true
+    publish_tf: true
+    publish_acceleration: false
+    print_diagnostics: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    odom0: /odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom0_differential: false
+    odom0_queue_size: 10
+
+    odom1: /rtabmap/rgbd_odom
+    odom1_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom1_differential: false
+    odom1_queue_size: 10
+
+    # imu0: GYRO (vyaw) + ACCEL (ax, ay) from Mega MPU6050 via gyro_bias_tracker
+    # NO MAGNETOMETER / NO ABSOLUTE YAW!
+    imu0: /imu/data
+    imu0_config: [false, false, false,
+                  false, false, false,   # <-- ABSOLUTE ORIENTATION / COMPASS DISABLED
+                  false, false, false,
+                  false, false, true,    # <-- Gyro yaw rate only
+                  true,  true,  false]   # <-- Linear acceleration x, y only
+    imu0_differential: false
+    imu0_relative: false
+    imu0_remove_gravitational_acceleration: true
+    imu0_queue_size: 20

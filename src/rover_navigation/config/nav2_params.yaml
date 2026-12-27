@@ -1,0 +1,320 @@
+# Nav2 parameters for CAC 2027 6-wheel rocker-bogie rover on dry sand
+#
+# Hardware & Rule Alignment:
+#   - Rover footprint: 1.50 m x 0.75 m (update polygon below if CAD differs)
+#   - Depth camera: Orbbec Gemini E (0.20 m - 2.50 m range -> obstacle_max_range: 2.35 m)
+#   - Obstacle stream: /perception/obstacles (boulders > +8 cm & craters < -8 cm)
+#   - Global map: /map_filtered (perimeter wall band stripped by arena_map_filter)
+#   - Virtual keepout: /arena/keepout_mask prevents wall strikes (-50 pt penalty)
+#     without using wall sensor returns for SLAM or obstacle avoidance.
+#   - Inflation radius: 0.55 m (>= 0.45 m required clearance)
+#
+# ROS 2 Distro note: Plugin names use `::` (standard on Jazzy & recent Humble).
+
+bt_navigator:
+  ros__parameters:
+    global_frame: map
+    robot_base_frame: base_footprint
+    odom_topic: /odometry/filtered
+    bt_loop_duration: 20
+    default_server_timeout: 20
+    wait_for_service_timeout: 1000
+    action_server_result_timeout: 900.0
+    navigators: ["navigate_to_pose", "navigate_through_poses"]
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
+    navigate_through_poses:
+      plugin: "nav2_bt_navigator::NavigateThroughPosesNavigator"
+
+controller_server:
+  ros__parameters:
+    controller_frequency: 15.0
+    costmap_update_timeout: 0.30
+    min_x_velocity_threshold: 0.01
+    min_y_velocity_threshold: 0.001
+    min_theta_velocity_threshold: 0.01
+    failure_tolerance: 0.5
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.20
+      movement_time_allowance: 18.0
+
+    general_goal_checker:
+      stateful: true
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.22
+      yaw_goal_tolerance: 0.25
+
+    # MPPI tuned for slow, high-torque skid-steer traversal in loose dry sand
+    FollowPath:
+      plugin: "nav2_mppi_controller::MPPIController"
+      time_steps: 40
+      model_dt: 0.067
+      batch_size: 800
+      ax_max: 0.45
+      ax_min: -0.50
+      ay_max: 0.0
+      az_max: 0.90
+      vx_std: 0.12
+      vy_std: 0.0
+      wz_std: 0.30
+      vx_max: 0.35
+      vx_min: -0.15
+      vy_max: 0.0
+      wz_max: 0.65
+      iteration_count: 1
+      prune_distance: 1.5
+      transform_tolerance: 0.2
+      temperature: 0.3
+      gamma: 0.015
+      motion_model: "DiffDrive"
+      visualize: false
+      regenerate_noises: true
+      critics: [
+        "ConstraintCritic", "CostCritic", "GoalCritic",
+        "GoalAngleCritic", "PathAlignCritic", "PathFollowCritic",
+        "PathAngleCritic", "PreferForwardCritic"
+      ]
+      ConstraintCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 4.0
+      GoalCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 1.2
+      GoalAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 3.0
+        threshold_to_consider: 0.5
+      PreferForwardCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 0.5
+      CostCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 4.5
+        critical_cost: 300.0
+        consider_footprint: true
+        collision_cost: 1000000.0
+        near_goal_distance: 0.8
+      PathAlignCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 10.0
+        max_path_occupancy_ratio: 0.05
+        trajectory_point_step: 3
+        threshold_to_consider: 0.5
+        offset_from_furthest: 18
+        use_path_orientations: false
+      PathFollowCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 6.0
+        offset_from_furthest: 5
+        threshold_to_consider: 1.2
+      PathAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 2.0
+        offset_from_furthest: 4
+        threshold_to_consider: 0.5
+        max_angle_to_furthest: 1.0
+        mode: 0
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      global_frame: odom
+      robot_base_frame: base_footprint
+      rolling_window: true
+      width: 4
+      height: 4
+      resolution: 0.05
+      footprint: "[[0.350, 0.365], [0.350, -0.365], [-0.680, -0.365], [-0.680, 0.365]]"
+      footprint_padding: 0.03
+      plugins: ["obstacle_layer", "inflation_layer"]
+      filters: ["keepout_filter"]
+
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: terrain_obstacles
+        terrain_obstacles:
+          topic: /perception/obstacles
+          data_type: "PointCloud2"
+          marking: true
+          clearing: true
+          max_obstacle_height: 0.70
+          min_obstacle_height: -0.55     # Include negative obstacles (craters!)
+          obstacle_max_range: 2.35        # Orbbec Gemini E reliable max depth
+          obstacle_min_range: 0.22
+          raytrace_max_range: 2.45
+          raytrace_min_range: 0.20
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.55            # >= 0.45 m CAC 2027 boulder/crater margin
+
+      keepout_filter:
+        plugin: "nav2_costmap_2d::KeepoutFilter"
+        enabled: true
+        filter_info_topic: "/costmap_filter_info"
+
+      always_send_full_costmap: false
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      update_frequency: 2.0
+      publish_frequency: 1.0
+      global_frame: map
+      robot_base_frame: base_footprint
+      resolution: 0.05
+      rolling_window: false
+      track_unknown_space: true
+      origin_x: 0.0
+      origin_y: -5.0
+      width: 9
+      height: 5
+      footprint: "[[0.350, 0.365], [0.350, -0.365], [-0.680, -0.365], [-0.680, 0.365]]"
+      footprint_padding: 0.03
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      filters: ["keepout_filter"]
+
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_topic: /map_filtered          # Wall-stripped occupancy grid
+        map_subscribe_transient_local: true
+
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: terrain_obstacles
+        terrain_obstacles:
+          topic: /perception/obstacles
+          data_type: "PointCloud2"
+          marking: true
+          clearing: true
+          max_obstacle_height: 0.70
+          min_obstacle_height: -0.55
+          obstacle_max_range: 2.35
+          obstacle_min_range: 0.22
+          raytrace_max_range: 2.45
+          raytrace_min_range: 0.20
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 2.8
+        inflation_radius: 0.55
+
+      keepout_filter:
+        plugin: "nav2_costmap_2d::KeepoutFilter"
+        enabled: true
+        filter_info_topic: "/costmap_filter_info"
+
+      always_send_full_costmap: false
+
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 2.0
+    costmap_update_timeout: 1.0
+    planner_plugins: ["GridBased"]
+
+    # Smac Planner Hybrid-A* for smooth slalom arcs around 30-50 cm boulders/craters
+    GridBased:
+      plugin: "nav2_smac_planner::SmacPlannerHybrid"
+      downsample_costmap: false
+      downsampling_factor: 1
+      tolerance: 0.22
+      allow_unknown: true
+      max_iterations: 1000000
+      max_on_approach_iterations: 1000
+      max_planning_time: 2.5
+      motion_model_for_search: "DUBIN"
+      angle_quantization_bins: 72
+      analytic_expansion_ratio: 3.5
+      analytic_expansion_max_length: 2.5
+      minimum_turning_radius: 0.70
+      reverse_penalty: 2.0
+      change_penalty: 0.1
+      non_straight_penalty: 1.2
+      cost_penalty: 2.5
+      retrospective_penalty: 0.02
+      lookup_table_size: 12.0
+      cache_obstacle_heuristic: true
+      smooth_path: true
+      smoother:
+        max_iterations: 500
+        w_smooth: 0.3
+        w_data: 0.2
+        tolerance: 1.0e-10
+        do_refinement: true
+
+smoother_server:
+  ros__parameters:
+    smoother_plugins: ["simple_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 500
+      do_refinement: true
+
+behavior_server:
+  ros__parameters:
+    local_costmap_topic: local_costmap/costmap_raw
+    global_costmap_topic: global_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_footprint_topic: global_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "backup", "wait"]
+    spin:
+      plugin: "nav2_behaviors::Spin"
+    backup:
+      plugin: "nav2_behaviors::BackUp"
+    wait:
+      plugin: "nav2_behaviors::Wait"
+    local_frame: odom
+    global_frame: map
+    robot_base_frame: base_footprint
+    transform_tolerance: 0.2
+    simulate_ahead_time: 1.5
+    max_rotational_vel: 0.55
+    min_rotational_vel: 0.20
+    rotational_acc_lim: 0.80
+
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 15.0
+    scale_velocities: false
+    feedback: "OPEN_LOOP"
+    max_velocity: [0.35, 0.0, 0.65]
+    min_velocity: [-0.15, 0.0, -0.65]
+    max_accel: [0.45, 0.0, 0.90]
+    max_decel: [-0.50, 0.0, -1.00]
+    odom_topic: "/odometry/filtered"
+    odom_duration: 0.1
+    deadband_velocity: [0.02, 0.0, 0.02]
+    velocity_timeout: 0.5
+
+waypoint_follower:
+  ros__parameters:
+    loop_rate: 10
+    stop_on_failure: false
+    action_server_result_timeout: 900.0
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: true
+      waypoint_pause_duration: 200

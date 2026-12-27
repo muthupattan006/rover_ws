@@ -1,0 +1,59 @@
+# Orbbec Gemini E perception & CAC 2027 terrain obstacle detector parameters
+#
+# Verified Orbbec Gemini E datasheet specs:
+#   - Active Stereo IR (940 nm), USB 2.0
+#   - Depth range: 0.20 m - 2.50 m (<1% error @ 0.2-2.0 m)
+#   - Depth FOV: 79° (H) x 62° (V)
+#   - No onboard IMU (accel/gyro/mag absent)
+terrain_obstacle_detector:
+  ros__parameters:
+    input_cloud_topic: "/camera/depth/points"
+    target_frame: "base_footprint"
+    map_frame: "map"
+
+    # Match Gemini E reliable depth window (with slight margin from 0.20-2.50 m limits)
+    min_range_m: 0.22
+    max_range_m: 2.35
+    voxel_size_m: 0.04
+    max_points_processed: 12000
+
+    # Local ground plane RANSAC estimation (in base_footprint frame)
+    ransac_iterations: 80
+    ransac_distance_threshold_m: 0.035
+    ransac_min_inlier_ratio: 0.35
+    ransac_max_slope_rad: 0.26          # ~15 deg max sand slope
+    ransac_seed: 42
+    ground_candidate_min_z: -0.25
+    ground_candidate_max_z: 0.15
+
+    # Positive (boulder) and negative (crater) obstacle thresholds relative to ground plane
+    boulder_min_height_m: 0.08          # CAC 2027 boulders are 30-40 cm dia
+    boulder_max_height_m: 0.65          # Reject overhead glare/noise
+    crater_min_depth_m: 0.08            # CAC 2027 craters are 40-50 cm wide
+    crater_max_depth_m: 0.55            # Reject multipath floor outliers
+    crater_gradient_threshold_m: 0.07   # Sudden drop-off between adjacent 8 cm grid cells
+
+    # Connected-component clustering (filters isolated speckle noise)
+    cluster_cell_size_m: 0.08
+    min_cluster_points: 6
+    max_boulder_diameter_m: 0.90
+    max_crater_diameter_m: 1.00
+
+    # STRICT CAC 2027 RULE: Arena wall filtering (NEVER use walls for SLAM/nav/avoidance)
+    # Interior region of the 9.0 m x 5.0 m arena (cac_arena.yaml: x in [0, 9], y in [-5, 0])
+    enable_arena_wall_filter: true
+    arena_interior_x_min: 0.35
+    arena_interior_x_max: 8.65
+    arena_interior_y_min: -4.65
+    arena_interior_y_max: -0.35
+
+    # Ignore points falling on the rover chassis itself (robot_dimensions.yaml + margin)
+    self_filter_x_min: -0.74
+    self_filter_x_max: 0.41
+    self_filter_y_min: -0.42
+    self_filter_y_max: 0.42
+
+    # Rate control for <= 4,000 Kbps Wi-Fi telemetry budget
+    viz_publish_rate_hz: 2.0
+    viz_voxel_size_m: 0.07
+    marker_lifetime_s: 0.75

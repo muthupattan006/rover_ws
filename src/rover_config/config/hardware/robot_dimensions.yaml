@@ -1,0 +1,79 @@
+# =============================================================================
+# ROBOT DIMENSIONS — single source of truth for chassis / wheel geometry.
+# Consumed by: rover_description (xacro), rover_hardware (kinematics),
+#              rover_navigation (footprint), rover_simulation.
+#
+# Frame convention (REP-103/105): x forward, y left, z up, metres, radians.
+# All positions are given in base_link. base_link is the chassis reference
+# point (the origin of the CAD "chasis" part); base_footprint is the
+# projection of base_link onto the ground.
+#
+# STATUS of every value is recorded in `provenance`:
+#   cad_unverified : read from the friend's SolidWorks URDF export
+#                    (remote/rover_bot, exported 2025-11-13). It is NOT a
+#                    measurement of the built robot. Confirm with a tape measure.
+#   placeholder    : no source exists — must be supplied.
+#   measured       : confirmed on the physical robot (none yet).
+# =============================================================================
+robot_dimensions:
+  # CAD model used by the simulator (2026-12-21: friend's corrected export chassis_frame7).
+  # The CAD +x end carries the mud drums; the camera end is the rover FRONT (it drives camera-first
+  # and turns round at a zone to dig/dump), so base_footprint x = CAD yaw forward_yaw.
+  cad:
+    dir: ~/rover_ws/remote/chassis_description     # never edited: patched in memory at launch
+    urdf: urdf/chassis_frame7.urdf
+    forward_yaw: 3.141592653589793
+    mechanism:
+      arm_joint: front_arm_joint      # raised/lowered by ONE linear actuator (user 2026-12-21)
+      drum_joints: [drum_left_joint, drum_right_joint]   # ONE motor drives both drums
+      arm_up: 0.5                     # [rad] travel pose (drum bottom ~14 cm higher than CAD pose); SIM PROPOSAL
+      arm_dig: 0.0                    # [rad] CAD pose: drum bottom at wheel-contact height; SIM PROPOSAL
+      provenance: design_proposal     # actuator stroke -> arm angle not given yet
+
+  drive_type: skid_steer_6wd        # rocker-bogie, 6 driven wheels (assumed all driven — CONFIRM)
+
+  # All values below: CAD chassis_frame7 (2026-12-21), NOT measured on the built rover.
+  # x/y in base_footprint (x = rover front = camera end, origin = centre of the 6 wheels, on the ground).
+  chassis:
+    # chassis body bounding box (actuator tower included), base_footprint frame
+    min_x: -0.287
+    max_x: 0.296
+    width: 0.346
+    height: 0.384
+    z_offset: 0.145                 # bottom of the chassis relative to base_link (0.23 m above ground)
+    provenance: cad_unverified
+
+  wheels:
+    radius: 0.085                   # 170 mm: corrected CAD chassis_frame7 (user 2026-12-21: CAD is the reference; old 180 mm superseded)
+    width: 0.10
+    count_per_side: 3
+    # wheel centre x-positions (front, middle, rear) in base_footprint (front = camera end)
+    x_positions: [0.261, 0.032, -0.292]
+    # lateral distance between left and right wheel centres (front/middle/rear)
+    track_widths: [0.546, 0.628, 0.628]
+    z_center: 0.0                   # relative to base_link (wheel centres 0.085..0.116 above ground)
+    provenance: cad_unverified
+
+  # Effective track width used by skid-steer kinematics. For skid steering the
+  # *effective* value is larger than the geometric track because of wheel slip
+  # and must be CALIBRATED (spin in place N turns, compare commanded vs actual).
+  effective_track_width: 0.601      # placeholder = mean geometric track
+  effective_track_provenance: placeholder_equal_to_geometric
+
+  # Height of base_link above flat ground = wheel axle (radius). base_link x = rover front.
+  # (The CAD's own base_link link is a different frame: x toward the drums, 5 cm below the ground.)
+  base_link_height: 0.085
+  base_link_height_provenance: cad_unverified
+
+  # Overall footprint used by Nav2 (rectangle in base_footprint frame): wheels, camera and the
+  # drum arm RAISED (arm_up). The drums stick out 0.68 m behind the wheel centre.
+  footprint:
+    min_x: -0.680
+    max_x: 0.350
+    min_y: -0.365
+    max_y: 0.365
+    padding: 0.03
+    provenance: cad_unverified
+
+  mass_kg: null                     # PLACEHOLDER — weigh the robot (rule limit 80 kg)
+  ground_clearance: 0.22            # ~220 mm maximum (user-stated 2026-11-27)

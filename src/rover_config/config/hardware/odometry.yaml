@@ -1,0 +1,14 @@
+# =============================================================================
+# ODOMETRY from the 6 OE-775 encoders via the ESP32 bridge.
+# Set encoders_available: true only AFTER encoder_monitor shows all encoders
+# counting with the right sign AND motor_controller.counts_per_wheel_rev is set.
+# Until then /odom is NOT published (never fabricated from commands).
+# =============================================================================
+odometry:
+  encoders_available: false          # PLACEHOLDER -> true after the encoder test
+  publish_tf: true                   # odom -> base_footprint (set false if the EKF publishes it)
+  odom_frame: odom
+  base_frame: base_footprint
+  # Covariances: placeholders until characterised on the real surface.
+  pose_covariance_diagonal: [0.01, 0.01, 1.0e+6, 1.0e+6, 1.0e+6, 0.05]
+  twist_covariance_diagonal: [0.01, 1.0e+6, 1.0e+6, 1.0e+6, 1.0e+6, 0.05]

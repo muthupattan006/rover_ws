@@ -1,0 +1,93 @@
+# RTAB-Map RGB-D SLAM & Visual Odometry configuration for CAC 2027
+#
+# Tuned specifically for:
+#   - Orbbec Gemini E (0.20 m - 2.50 m range, 79°x62° FOV, 640x400 depth / 640x480 RGB)
+#   - 9.0 m x 5.0 m dry sand arena with boulders (+8..40 cm) and craters (-8..30 cm)
+#   - STRICT NO-WALLS RULE:
+#       * Visual registration ONLY (Reg/Strategy = "0", NO ICP wall alignment)
+#       * Depth clipped at 2.35 m
+#       * arena_map_filter node strips perimeter wall band from /map -> /map_filtered
+rgbd_odometry:
+  ros__parameters:
+    frame_id: base_footprint
+    odom_frame_id: odom
+    publish_tf: false                 # EKF publishes odom -> base_footprint
+    publish_null_when_lost: true
+    approx_sync: true
+    approx_sync_max_interval: 0.05
+    queue_size: 10
+    wait_imu_to_init: false           # Gemini E has NO onboard IMU
+
+    # RTAB-Map string-typed parameters
+    Odom/Strategy: "0"                # Frame-to-Map visual odometry
+    Odom/ResetCountdown: "1"          # Auto-reset gracefully on sand glare
+    Odom/FilteringStrategy: "1"       # Kalman filter smoothing
+    Vis/FeatureType: "6"              # GFTT/BRIEF — robust on low-contrast sand texture
+    Vis/MaxFeatures: "800"
+    Vis/MinInliers: "12"
+    Vis/MaxDepth: "2.35"              # Match Gemini E max reliable depth
+    Vis/MinDepth: "0.22"              # Match Gemini E min depth
+    Reg/Strategy: "0"                 # Visual ONLY — NO wall ICP!
+    Reg/Force3DoF: "true"             # Planar sand arena
+
+rtabmap:
+  ros__parameters:
+    frame_id: base_footprint
+    map_frame_id: map
+    odom_frame_id: odom
+    publish_tf: true                  # Publishes map -> odom correction
+    subscribe_depth: true
+    subscribe_rgb: true
+    subscribe_scan: false             # STRICT: no wall-scanning lidar
+    subscribe_scan_cloud: false
+    approx_sync: true
+    approx_sync_max_interval: 0.05
+    queue_size: 10
+    database_path: "~/.ros/rtabmap_cac2027.db"
+
+    # Mapping & Loop Closure (visual features + sand/obstacle geometry only)
+    Rtabmap/DetectionRate: "1.5"
+    Rtabmap/TimeThr: "700"
+    RGBD/NeighborLinkRefining: "false"
+    RGBD/ProximityBySpace: "true"
+    RGBD/AngularUpdate: "0.08"
+    RGBD/LinearUpdate: "0.10"
+    RGBD/OptimizeFromGraphEnd: "false"
+    RGBD/OptimizeMaxError: "3.0"
+    Optimizer/Slam2D: "true"
+    Reg/Strategy: "0"                 # Visual ONLY — strictly forbids wall-ICP
+    Reg/Force3DoF: "true"
+
+    # Feature extractor
+    Kp/DetectorStrategy: "6"          # GFTT/BRIEF
+    Kp/MaxFeatures: "500"
+    Kp/MaxDepth: "2.35"
+    Kp/MinDepth: "0.22"
+    Vis/MinInliers: "12"
+    Vis/MaxDepth: "2.35"
+
+    # 2D Occupancy Grid generation (bounded to Gemini E range & obstacle heights)
+    Grid/Sensor: "1"                  # Depth camera only
+    Grid/3D: "true"
+    Grid/FromDepth: "true"
+    Grid/RangeMin: "0.22"
+    Grid/RangeMax: "2.35"
+    Grid/CellSize: "0.05"
+    Grid/RayTracing: "true"
+    Grid/MaxGroundHeight: "0.06"
+    Grid/MaxObstacleHeight: "0.55"    # Reject high arena walls & ceiling lights
+    Grid/MinGroundHeight: "-0.45"     # Keep crater floor returns
+    Grid/NoiseFilteringRadius: "0.10"
+    Grid/NoiseFilteringMinNeighbors: "4"
+    Grid/NormalsSegmentation: "true"
+    Grid/MaxGroundAngle: "30"
+    Grid/FootprintLength: "1.03"
+    Grid/FootprintWidth: "0.73"
+    Grid/FootprintHeight: "0.65"
+
+    # Limit cloud size for Wi-Fi telemetry budget
+    Mem/IncrementalMemory: "true"
+    Mem/InitWMWithAllNodes: "false"
+    Cloud/MaxDepth: "2.35"
+    Cloud/MinDepth: "0.22"
+    Cloud/VoxelSize: "0.05"

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  CycloneDDS Wi-Fi bandwidth-optimized configuration for CAC 2027.
+  Enforces rmw_cyclonedds_cpp best practices to keep average wireless
+  telemetry well below the 4,000 Kbps (4 Mbps) competition limit.
+
+  Usage:
+    export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+    export CYCLONEDDS_URI=file:///path/to/rover_ws/config/cyclonedds.xml
+-->
+<CycloneDDS xmlns="https://cdds.io/config"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="https://cdds.io/config https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds/master/etc/cyclonedds.xsd">
+  <Domain id="any">
+    <General>
+      <!-- Set AllowMulticast to false on congested competition Wi-Fi and list Peers if needed -->
+      <AllowMulticast>default</AllowMulticast>
+      <FragmentSize>1344B</FragmentSize>
+      <MaxMessageSize>65500B</MaxMessageSize>
+      <Interfaces>
+        <NetworkInterface autodetermine="true" priority="default" multicast="default" />
+      </Interfaces>
+    </General>
+    <Internal>
+      <!-- Smaller socket buffers prevent runaway queue buildup over lossy Wi-Fi -->
+      <SocketReceiveBufferSize min="10MB"/>
+      <Watermarks>
+        <WhcHigh>500kB</WhcHigh>
+      </Watermarks>
+    </Internal>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>64</MaxAutoParticipantIndex>
+      <LeaseDuration>10s</LeaseDuration>
+      <!-- Uncomment and set onboard + laptop IPs on competition Wi-Fi if multicast is blocked:
+      <Peers>
+        <Peer address="127.0.0.1"/>
+        <Peer address="192.168.1.10"/>
+        <Peer address="192.168.1.20"/>
+      </Peers>
+      -->
+    </Discovery>
+    <Tracing>
+      <Verbosity>warning</Verbosity>
+      <OutputFile>stderr</OutputFile>
+    </Tracing>
+  </Domain>
+</CycloneDDS>

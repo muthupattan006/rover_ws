@@ -1,0 +1,8 @@
+keyboard_teleop:
+  ros__parameters:
+    max_linear_speed: 0.2     # [m/s] at scale 1.0 — base_controller clamps again
+    max_angular_speed: 0.6    # [rad/s]
+    initial_scale: 0.5
+    key_timeout: 0.6          # [s] > typical keyboard auto-repeat delay (~0.5 s)
+    publish_rate: 10.0
+    mechanism_duty: 0.5       # drum / actuator duty (0..1) while u j i k is held; base_controller caps it

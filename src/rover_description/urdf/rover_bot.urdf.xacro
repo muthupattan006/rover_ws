@@ -1,0 +1,261 @@
+<?xml version="1.0"?>
+<!--
+  CAC 2027 6-Wheel Rocker-Bogie Rover Description (Xacro)
+  Aligned with measured dimensions from rover_config/config/hardware/robot_dimensions.yaml
+  and rover_config/config/hardware/sensor_extrinsics.yaml (chassis_frame7, 2026-12-25).
+
+  Frame convention (REP-103): +X forward (camera end), +Y left, +Z up.
+  Nav2 footprint: x in [-0.680, 0.350], y in [-0.365, 0.365] (+0.03 padding).
+  Sensor: Orbbec Gemini E (89.82 x 25.10 x 25.10 mm, 0.0883 kg)
+          xyz = [0.362, 0.038, 0.535] in base_link (0.620 m above floor),
+          tilted DOWN 18.0 deg for near-field craters + boulders up to 2.35 m.
+  NO GPS, NO COMPASS/MAGNETOMETER, NO ULTRASONICS, NO TOUCH SENSORS.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rover_bot">
+
+  <xacro:arg name="camera_pitch_deg" default="18.0"/>
+  <xacro:arg name="camera_x" default="0.362"/>
+  <xacro:arg name="camera_y" default="0.038"/>
+  <xacro:arg name="camera_z" default="0.535"/>
+  <xacro:arg name="enable_external_imu" default="false"/>
+
+  <!-- Measured / CAD chassis_frame7 properties (meters / kg) -->
+  <xacro:property name="base_link_height" value="0.085"/>
+  <xacro:property name="chassis_min_x" value="-0.287"/>
+  <xacro:property name="chassis_max_x" value="0.296"/>
+  <xacro:property name="chassis_length" value="${chassis_max_x - chassis_min_x}"/>
+  <xacro:property name="chassis_center_x" value="${0.5 * (chassis_max_x + chassis_min_x)}"/>
+  <xacro:property name="chassis_width" value="0.346"/>
+  <xacro:property name="chassis_height" value="0.384"/>
+  <xacro:property name="chassis_z_offset" value="0.145"/>
+
+  <xacro:property name="wheel_radius" value="0.085"/>
+  <xacro:property name="wheel_width" value="0.10"/>
+  <xacro:property name="front_wheel_x" value="0.261"/>
+  <xacro:property name="mid_wheel_x" value="0.032"/>
+  <xacro:property name="rear_wheel_x" value="-0.292"/>
+  <xacro:property name="front_half_track" value="${0.546 / 2.0}"/>
+  <xacro:property name="mid_half_track" value="${0.628 / 2.0}"/>
+  <xacro:property name="rear_half_track" value="${0.628 / 2.0}"/>
+
+  <!-- Orbbec Gemini E datasheet housing dimensions: 89.82 x 25.10 x 25.10 mm -->
+  <xacro:property name="gemini_e_length" value="0.0251"/>
+  <xacro:property name="gemini_e_width" value="0.08982"/>
+  <xacro:property name="gemini_e_height" value="0.0251"/>
+  <xacro:property name="gemini_e_mass" value="0.0883"/>
+  <xacro:property name="camera_pitch_rad" value="${$(arg camera_pitch_deg) * pi / 180.0}"/>
+
+  <!-- Materials -->
+  <material name="mat_chassis"><color rgba="0.88 0.62 0.10 1.0"/></material>
+  <material name="mat_rocker"><color rgba="0.25 0.27 0.30 1.0"/></material>
+  <material name="mat_wheel"><color rgba="0.12 0.12 0.14 1.0"/></material>
+  <material name="mat_rim"><color rgba="0.72 0.72 0.75 1.0"/></material>
+  <material name="mat_camera"><color rgba="0.15 0.18 0.22 1.0"/></material>
+  <material name="mat_drum"><color rgba="0.45 0.42 0.38 1.0"/></material>
+  <material name="mat_imu"><color rgba="0.10 0.55 0.25 1.0"/></material>
+
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(y*y+z*z)/12.0}" ixy="0" ixz="0"
+               iyy="${m*(x*x+z*z)/12.0}" iyz="0"
+               izz="${m*(x*x+y*y)/12.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="cylinder_inertia" params="m r h">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(3*r*r+h*h)/12.0}" ixy="0" ixz="0"
+               iyy="${m*(3*r*r+h*h)/12.0}" iyz="0"
+               izz="${m*r*r/2.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- Ground projection frame (REP-103 / Nav2 root) -->
+  <link name="base_footprint"/>
+
+  <joint name="base_footprint_to_base_link" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${base_link_height}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Main Chassis (origin at wheel-axle midpoint height = 0.085 m above ground) -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="${chassis_center_x} 0 ${chassis_z_offset + chassis_height/2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+      <material name="mat_chassis"/>
+    </visual>
+    <collision>
+      <origin xyz="${chassis_center_x} 0 ${chassis_z_offset + chassis_height/2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+    </collision>
+    <xacro:box_inertia m="18.0" x="${chassis_length}" y="${chassis_width}" z="${chassis_height}"/>
+  </link>
+
+  <!-- Rear excavation drum arm placeholder (raised travel pose; extends to x = -0.680 m) -->
+  <link name="drum_arm_link">
+    <visual>
+      <origin xyz="-0.48 0 0.22" rpy="0 0.15 0"/>
+      <geometry><box size="0.38 0.30 0.06"/></geometry>
+      <material name="mat_rocker"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.61 0.14 0.16" rpy="${pi/2.0} 0 0"/>
+      <geometry><cylinder radius="0.065" length="0.08"/></geometry>
+      <material name="mat_drum"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.61 -0.14 0.16" rpy="${pi/2.0} 0 0"/>
+      <geometry><cylinder radius="0.065" length="0.08"/></geometry>
+      <material name="mat_drum"/>
+    </visual>
+    <xacro:box_inertia m="4.0" x="0.38" y="0.34" z="0.16"/>
+  </link>
+  <joint name="drum_arm_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="drum_arm_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Wheel macro using exact joint names expected by rover_hardware/base_controller_node.py -->
+  <xacro:macro name="wheel" params="name x y">
+    <link name="${name}_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2.0} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+        <material name="mat_wheel"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2.0} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius * 0.45}" length="${wheel_width + 0.008}"/>
+        </geometry>
+        <material name="mat_rim"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi/2.0} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+      <xacro:cylinder_inertia m="1.0" r="${wheel_radius}" h="${wheel_width}"/>
+    </link>
+    <joint name="${name}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="${x} ${y} 0.0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Rocker/bogie side link visuals -->
+  <xacro:macro name="side_bars" params="side sign">
+    <link name="${side}_rocker_bogie_link">
+      <visual>
+        <origin xyz="0.08 ${sign * (mid_half_track - 0.07)} 0.09" rpy="0 0 0"/>
+        <geometry><box size="0.44 0.035 0.035"/></geometry>
+        <material name="mat_rocker"/>
+      </visual>
+      <visual>
+        <origin xyz="-0.14 ${sign * (mid_half_track - 0.07)} 0.05" rpy="0 0.25 0"/>
+        <geometry><box size="0.34 0.035 0.035"/></geometry>
+        <material name="mat_rocker"/>
+      </visual>
+      <xacro:box_inertia m="1.2" x="0.55" y="0.04" z="0.10"/>
+    </link>
+    <joint name="${side}_rocker_bogie_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${side}_rocker_bogie_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:side_bars side="left" sign="1.0"/>
+  <xacro:side_bars side="right" sign="-1.0"/>
+
+  <!-- 6 Wheels (joint names MUST match base_controller_node.py LEFT_JOINTS / RIGHT_JOINTS) -->
+  <xacro:wheel name="front_left_wheel"  x="${front_wheel_x}" y="${front_half_track}"/>
+  <xacro:wheel name="middle_left_wheel" x="${mid_wheel_x}"   y="${mid_half_track}"/>
+  <xacro:wheel name="rear_left_wheel"   x="${rear_wheel_x}"  y="${rear_half_track}"/>
+
+  <xacro:wheel name="front_right_wheel"  x="${front_wheel_x}" y="${-front_half_track}"/>
+  <xacro:wheel name="middle_right_wheel" x="${mid_wheel_x}"   y="${-mid_half_track}"/>
+  <xacro:wheel name="rear_right_wheel"   x="${rear_wheel_x}"  y="${-rear_half_track}"/>
+
+  <!-- Orbbec Gemini E Depth Camera (measured mount relative to base_link, tilted down 18 deg) -->
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${gemini_e_length} ${gemini_e_width} ${gemini_e_height}"/>
+      </geometry>
+      <material name="mat_camera"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${gemini_e_length} ${gemini_e_width} ${gemini_e_height}"/>
+      </geometry>
+    </collision>
+    <xacro:box_inertia m="${gemini_e_mass}" x="${gemini_e_length}" y="${gemini_e_width}" z="${gemini_e_height}"/>
+  </link>
+
+  <joint name="camera_link_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="$(arg camera_x) $(arg camera_y) $(arg camera_z)" rpy="0 ${camera_pitch_rad} 0"/>
+  </joint>
+
+  <link name="camera_depth_frame"/>
+  <joint name="camera_depth_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_depth_frame"/>
+    <origin xyz="0.012 0.0 0.0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_depth_optical_frame"/>
+  <joint name="camera_depth_optical_joint" type="fixed">
+    <parent link="camera_depth_frame"/>
+    <child link="camera_depth_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2.0} 0 ${-pi/2.0}"/>
+  </joint>
+
+  <link name="camera_color_frame"/>
+  <joint name="camera_color_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_color_frame"/>
+    <origin xyz="0.012 0.015 0.0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_color_optical_frame"/>
+  <joint name="camera_color_optical_joint" type="fixed">
+    <parent link="camera_color_frame"/>
+    <child link="camera_color_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2.0} 0 ${-pi/2.0}"/>
+  </joint>
+
+  <!-- Optional Arduino Mega MPU6050 IMU frame (GYRO + ACCEL ONLY, NO MAGNETOMETER) -->
+  <xacro:if value="$(arg enable_external_imu)">
+    <link name="imu_link">
+      <visual>
+        <geometry><box size="0.025 0.025 0.008"/></geometry>
+        <material name="mat_imu"/>
+      </visual>
+    </link>
+    <joint name="imu_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="imu_link"/>
+      <origin xyz="0.0 0.0 0.263" rpy="0 0 0"/>
+    </joint>
+  </xacro:if>
+
+</robot>

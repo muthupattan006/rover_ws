@@ -1,0 +1,37 @@
+# =============================================================================
+# CAMERA — Orbbec Gemini E (active stereo IR RGB-D, model G102200000, 0x2BC5:0x065C)
+#
+# CRITICAL: Orbbec Gemini E uses the OpenNI2 protocol over USB 2.0 and is
+# supported on OrbbecSDK_ROS2 `main` branch (NOT `v2-main`).
+# It has NO onboard IMU (no accel / gyro / mag).
+# =============================================================================
+camera:
+  model: "Orbbec Gemini E"
+  type: rgbd                         # mono | stereo | rgbd   (drives depth_estimation mode)
+  driver: orbbec_camera              # OrbbecSDK_ROS2 `main` branch -> gemini_e.launch.py
+  device: "0x2BC5:0x065C"            # USB 2.0 VID:PID (requires Orbbec udev rules)
+  frame_id: camera_color_optical_frame
+  # Bandwidth-friendly defaults for Raspberry Pi / Wi-Fi <= 4,000 Kbps
+  width: 640
+  height: 480
+  fps: 15
+  pixel_format: MJPG
+  # Calibration file produced by `ros2 run camera_calibration cameracalibrator`.
+  # Empty -> uses device factory calibration published by orbbec_camera.
+  calibration_url: ""
+  # ---- image_preprocessor_node ----
+  preprocess:
+    output_width: 320
+    output_height: 240
+    grayscale: false
+    undistort: false                 # requires valid calibration
+  # ---- depth (Orbbec Gemini E datasheet v1.1) ----
+  depth:
+    width: 640
+    height: 480
+    fps: 15
+    hfov_deg: 79.0
+    vfov_deg: 62.0
+    min_range: 0.20                  # datasheet min range (use 0.22 m in perception/Nav2)
+    max_range: 2.50                  # datasheet max range (use 2.35 m in perception/Nav2)
+    has_imu: false

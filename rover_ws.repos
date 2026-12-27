@@ -1,0 +1,10 @@
+# VCS repositories manifest for CAC 2027 rover_ws
+#
+# CRITICAL: Orbbec Gemini E (PID 0x065c, USB 2.0, OpenNI2 protocol) is supported
+# on the `main` branch of OrbbecSDK_ROS2 — NOT `v2-main` (which is UVC-only and
+# dropped legacy OpenNI devices such as Gemini E).
+repositories:
+  OrbbecSDK_ROS2:
+    type: git
+    url: https://github.com/orbbec/OrbbecSDK_ROS2.git
+    version: main
