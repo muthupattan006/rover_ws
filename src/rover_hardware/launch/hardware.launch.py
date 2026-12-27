@@ -22,6 +22,9 @@ def _setup(context):
     params['effective_track_width'] = float(dims['effective_track_width'])
     params['wheel_radius'] = float(dims['wheels']['radius'])
     params['use_sim_time'] = LaunchConfiguration('use_sim_time').perform(context) == 'true'
+    publish_odom_tf = LaunchConfiguration('publish_odom_tf').perform(context).strip().lower()
+    if publish_odom_tf in ('true', 'false'):
+        params['odometry.publish_tf'] = (publish_odom_tf == 'true')
     return [Node(package='rover_hardware', executable='base_controller',
                  name='base_controller', output='screen', parameters=[params])]
 
@@ -29,5 +32,10 @@ def _setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='false'),
+        DeclareLaunchArgument(
+            'publish_odom_tf',
+            default_value='true',
+            description='true for standalone hardware; false when robot_localization EKF broadcasts odom->base_footprint',
+        ),
         OpaqueFunction(function=_setup),
     ])

@@ -46,6 +46,22 @@ def generate_launch_description():
         remappings=[('odometry/filtered', '/odometry/filtered')],
     )
 
+    # Removes gyro bias from /imu/data_raw (Mega MPU6050) -> /imu/data while keeping
+    # linear acceleration intact and magnetometer/orientation disabled.
+    gyro_bias_node = Node(
+        package='rover_hardware',
+        executable='gyro_bias_tracker',
+        name='gyro_bias_tracker',
+        output='screen',
+        condition=IfCondition(PythonExpression([
+            "'", enable_ekf, "' == 'true' and '", enable_external_imu, "' == 'true'"
+        ])),
+        parameters=[{
+            'use_sim_time': use_sim_time,
+            'vo_topic': '/rtabmap/rgbd_odom',
+        }],
+    )
+
     # Note: switch to ekf_filter_node_with_imu explicitly when attaching an external
     # gyro+accel IMU (magnetometer remains strictly disabled in ekf.yaml).
     ekf_with_imu = Node(
@@ -137,6 +153,7 @@ def generate_launch_description():
         DeclareLaunchArgument('enable_ekf', default_value='true'),
         DeclareLaunchArgument('enable_external_imu', default_value='false'),
         DeclareLaunchArgument('enable_cloud_throttle', default_value='true'),
+        gyro_bias_node,
         ekf_no_imu,
         ekf_with_imu,
         rgbd_odom_node,

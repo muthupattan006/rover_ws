@@ -80,7 +80,10 @@ def generate_launch_description():
         condition=IfCondition(PythonExpression([
             "'", enable_hardware, "' == 'true' and '", sim, "' == 'false'"
         ])),
-        launch_arguments={'use_sim_time': use_sim_time}.items(),
+        launch_arguments={
+            'use_sim_time': use_sim_time,
+            'publish_odom_tf': 'false',  # EKF owns odom -> base_footprint; /odom stays published individually
+        }.items(),
     )
 
     # 2. Perception (live Orbbec Gemini E in hardware mode, mock arena in sim mode)
