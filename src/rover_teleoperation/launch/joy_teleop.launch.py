@@ -1,8 +1,11 @@
 """Launch EvoFox Elite X2 Pro Wireless Controller teleoperation (`joy_node` + `joy_teleop`).
 
+Uses official ROS 2 Humble `joy` 3.3.0 parameters (`device_id` int, `device_name` string).
+Check attached device index with:  ros2 run joy joy_enumerate_devices
+
 Usage:
   ros2 launch rover_teleoperation joy_teleop.launch.py
-  ros2 launch rover_teleoperation joy_teleop.launch.py device:=/dev/input/js0
+  ros2 launch rover_teleoperation joy_teleop.launch.py device_id:=0
 """
 import os
 
@@ -11,6 +14,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -19,14 +23,15 @@ def generate_launch_description():
         'config',
         'joy_evofox_elite_x2_pro.yaml',
     )
-    device = LaunchConfiguration('device')
+    device_id = ParameterValue(LaunchConfiguration('device_id'), value_type=int)
+    device_name = LaunchConfiguration('device_name')
 
     joy_node = Node(
         package='joy',
         executable='joy_node',
         name='joy_node',
         output='screen',
-        parameters=[cfg, {'dev': device}],
+        parameters=[cfg, {'device_id': device_id, 'device_name': device_name}],
     )
 
     teleop_node = Node(
@@ -38,8 +43,16 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        DeclareLaunchArgument('device', default_value='/dev/input/js0',
-                              description='Linux joystick device path for EvoFox Elite X2 Pro'),
+        DeclareLaunchArgument(
+            'device_id',
+            default_value='0',
+            description='Joystick index from `ros2 run joy joy_enumerate_devices` (ROS 2 Humble joy_node)',
+        ),
+        DeclareLaunchArgument(
+            'device_name',
+            default_value='',
+            description='Optional exact joystick name (overrides device_id when non-empty)',
+        ),
         joy_node,
         teleop_node,
     ])

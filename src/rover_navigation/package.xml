@@ -24,6 +24,7 @@
   <exec_depend>nav2_regulated_pure_pursuit_controller</exec_depend>
   <exec_depend>rover_description</exec_depend>
   <exec_depend>rover_hardware</exec_depend>
+  <exec_depend>rover_teleoperation</exec_depend>
   <exec_depend>rover_perception</exec_depend>
   <exec_depend>rover_slam</exec_depend>
   <exec_depend>rover_viz</exec_depend>

@@ -139,7 +139,21 @@ jstest /dev/input/js0
 
 *(XInput mode: Left Stick Y = `axis 1`, Right Stick X = `axis 3`, `LB` = `button 4`, `RB` = `button 5`, `B` = `button 1`, D-pad = `axis 6/7`. If Right Stick X shows up as `axis 2` (DInput), change `angular_axis: 2` in `src/rover_teleoperation/config/joy_evofox_elite_x2_pro.yaml`.)*
 
-Run in **3 terminals** (**wheels lifted off the ground for first check!**):
+### Option A — One-Command Bringup (Mega + EvoFox Joy + Orbbec Gemini E Camera + 3D CAD URDF)
+
+```bash
+# Terminal 1 (on Pi `kuka@kuka-desktop`) — connects Mega + Joystick + Gemini E camera feed
+ros2 launch rover_navigation teleop_bringup.launch.py
+# (Add enable_detector:=false for lightest CPU load; serial_port:=/dev/ttyUSB0 to override port)
+
+# Terminal 2 — Enable motors (wheels lifted off the ground for first check!)
+ros2 service call /base_controller/enable std_srvs/srv/SetBool "{data: true}"
+
+# Laptop Terminal — View live compressed camera feed + 3D CAD rover in RViz2
+ros2 launch rover_viz viz.launch.py
+```
+
+### Option B — Individual Terminals (Bench Testing)
 
 ```bash
 # Terminal 1 — Single Arduino Mega 2560 base controller
@@ -148,8 +162,9 @@ ros2 launch rover_hardware hardware.launch.py
 # Terminal 2 — Enable motors
 ros2 service call /base_controller/enable std_srvs/srv/SetBool "{data: true}"
 
-# Terminal 3 — EvoFox Elite X2 Pro joystick teleop
-ros2 launch rover_teleoperation joy_teleop.launch.py device:=/dev/input/js0
+# Terminal 3 — EvoFox Elite X2 Pro joystick teleop (ROS 2 Humble uses device_id, NOT dev!)
+ros2 run joy joy_enumerate_devices
+ros2 launch rover_teleoperation joy_teleop.launch.py device_id:=0
 ```
 
 **EvoFox controls:**

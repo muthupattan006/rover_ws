@@ -26,6 +26,7 @@ from launch_ros.substitutions import FindPackageShare
 def generate_launch_description():
     use_sim_time = LaunchConfiguration('use_sim_time')
     enable_camera = LaunchConfiguration('enable_camera')
+    enable_detector = LaunchConfiguration('enable_detector')
     enable_apriltag = LaunchConfiguration('enable_apriltag')
     enable_rviz_throttle = LaunchConfiguration('enable_rviz_throttle')
     sim = LaunchConfiguration('sim')
@@ -103,6 +104,7 @@ def generate_launch_description():
         executable='terrain_obstacle_detector',
         name='terrain_obstacle_detector',
         output='screen',
+        condition=IfCondition(enable_detector),
         parameters=[
             perception_params,
             {'use_sim_time': use_sim_time},
@@ -155,6 +157,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='false'),
         DeclareLaunchArgument('enable_camera', default_value='true'),
+        DeclareLaunchArgument('enable_detector', default_value='true'),
         DeclareLaunchArgument('enable_apriltag', default_value='true'),
         DeclareLaunchArgument('enable_rviz_throttle', default_value='true'),
         DeclareLaunchArgument('sim', default_value='false'),
