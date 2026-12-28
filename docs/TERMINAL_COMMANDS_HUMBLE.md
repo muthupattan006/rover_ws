@@ -71,16 +71,17 @@ python3 ~/rover_ws/scripts/verify_workspace.py
 
 ## 3. Arduino Mega 2560 — Flash & Bench Test
 
-1. Open `~/rover_ws/firmware/mega_rover_bridge/mega_rover_bridge.ino` in **Arduino IDE**.
-2. Select **Board:** `Arduino Mega or Mega 2560` → **Port:** `/dev/ttyACM0` → **Upload**.
-3. Check the Mega port (prefer stable `/dev/serial/by-id/...` path if available):
+1. Open `~/rover_ws/firmware/mega_rover_bridge/mega_rover_bridge.ino` in **Arduino IDE** (must replace the old `MEGA_ROVER_READY` sketch!).
+2. Select **Board:** `Arduino Mega or Mega 2560` → **Port:** `/dev/ttyUSB0` (CH340 clone confirmed on `kuka@kuka-desktop`) → **Upload**.
+3. Check the Mega port (already configured in `motor_controller.yaml` as `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0`):
 
 ```bash
-ls -l /dev/ttyACM* /dev/serial/by-id/ 2>/dev/null
+ls -l /dev/ttyUSB* /dev/ttyACM* /dev/serial/by-id/ 2>/dev/null
 ```
 
 4. **Serial Monitor check (`115200` baud, Line ending: `Newline`):**
-   - `?` → replies `I mega_rover_bridge 0.3.0 encoders=4 imu=none` (or `0x68` if MPU6050 wired)
+   - On reset, it must print **`I mega_rover_bridge 0.3.0 encoders=4 imu=none`** (or `imu=0x68`) — **NOT** `MEGA_ROVER_READY`.
+   - `?` → repeats identify line & starts 50 Hz telemetry
    - `FWD` / `BWD` / `RT` / `LT` / `STOP` → direct motor test (**wheels lifted off the ground!**)
    - `C` → counts table | `D` → detailed diagnosis (`Counts/s`, `A/B edges`, `Invalid`) | `P` → raw A/B pin states | `R` → reset | `T` → 10-turn CPR
 
@@ -88,10 +89,10 @@ ls -l /dev/ttyACM* /dev/serial/by-id/ 2>/dev/null
 
 ```bash
 # Hand-turn ONE wheel 10 full turns to verify CPR (~2786 counts/rev; LM & RM are disabled)
-ros2 run rover_hardware encoder_monitor --port /dev/ttyACM0 --turns 10
+ros2 run rover_hardware encoder_monitor --port /dev/ttyUSB0 --turns 10
 
 # Spin test at 25% duty (suggests encoder_signs / checks direction)
-ros2 run rover_hardware encoder_monitor --port /dev/ttyACM0 --spin-test 250
+ros2 run rover_hardware encoder_monitor --port /dev/ttyUSB0 --spin-test 250
 ```
 
 > **Enable feedback after bench test:**

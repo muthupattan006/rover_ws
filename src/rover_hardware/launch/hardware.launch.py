@@ -25,6 +25,9 @@ def _setup(context):
     publish_odom_tf = LaunchConfiguration('publish_odom_tf').perform(context).strip().lower()
     if publish_odom_tf in ('true', 'false'):
         params['odometry.publish_tf'] = (publish_odom_tf == 'true')
+    serial_port = LaunchConfiguration('serial_port').perform(context).strip()
+    if serial_port:
+        params['motor_controller.serial_port'] = serial_port
     return [Node(package='rover_hardware', executable='base_controller',
                  name='base_controller', output='screen', parameters=[params])]
 
@@ -32,6 +35,11 @@ def _setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='false'),
+        DeclareLaunchArgument(
+            'serial_port',
+            default_value='',
+            description='Optional override for motor_controller.serial_port (e.g. /dev/ttyUSB0)',
+        ),
         DeclareLaunchArgument(
             'publish_odom_tf',
             default_value='true',

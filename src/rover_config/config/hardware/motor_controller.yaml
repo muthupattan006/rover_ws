@@ -1,7 +1,7 @@
 # =============================================================================
 # MOTOR CONTROLLER (2026-12-27: SINGLE Arduino Mega 2560, firmware/mega_rover_bridge v0.3.0)
 #   All 4 BTS7960 motor channels + 4 active corner encoders (LF, LR, RF, RR) + optional IMU
-#   run on the single Arduino Mega 2560 (/dev/ttyACM0):
+#   run on the single Arduino Mega 2560 (CH340 clone: /dev/ttyUSB0):
 #     RF    : LPWM D50, RPWM D52       RM_RR : LPWM D46, RPWM D48
 #     LF    : LPWM D38, RPWM D40       LM_LR : LPWM D42, RPWM D44
 #     Encoders (20 kHz Timer1): LF(D8,D9), LR(D12,D13), RF(D2,D3), RR(A=D5,B=D4); LM & RM disabled
@@ -23,8 +23,8 @@ motor_controller:
   swap_sides: true
   connect_timeout_s: 6.0             # Mega reboots when the port opens (~2 s)
 
-  # Serial link. Prefer the stable by-id path (ls -l /dev/serial/by-id/) so ports never swap.
-  serial_port: /dev/ttyACM0          # Arduino Mega 2560 (genuine -> ttyACM*, CH340 clone -> ttyUSB*)
+  # Verified on kuka@kuka-desktop (CH340 clone -> /dev/ttyUSB0). Use by-id path so it never swaps.
+  serial_port: /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0
   encoder_port: ''                   # empty = encoders + IMU share serial_port with motors
   baudrate: 115200                   # = firmware SERIAL_BAUD
 
