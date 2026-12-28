@@ -16,6 +16,7 @@ Demonstrates Starting-Zone **ArUco/AprilTag** markers (`ID 0` at `[0.0, -1.0, 0.
 
 - **Full Official Rulebook Audit (`new_PS_CAC_(2).pdf`):** [`docs/CAC2027_RULEBOOK_COMPLIANCE.md`](docs/CAC2027_RULEBOOK_COMPLIANCE.md)
 - **Multi-Iteration Planner Benchmark (10 Arenas):** [`docs/PATH_PLANNING_ITERATIONS.md`](docs/PATH_PLANNING_ITERATIONS.md) · ![4-Iteration Comparison](simulation/cac2027_iterations_comparison.png)
+- **ROS 2 Humble Terminal Commands Guide:** [`docs/TERMINAL_COMMANDS_HUMBLE.md`](docs/TERMINAL_COMMANDS_HUMBLE.md)
 
 Re-render anytime with:
 ```bash
