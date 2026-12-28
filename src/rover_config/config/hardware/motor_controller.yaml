@@ -1,37 +1,35 @@
 # =============================================================================
-# MOTOR CONTROLLER (2026-12-25: team wiring, TWO boards on the Pi's USB)
-#   ESP32 Dev Module (firmware/esp32_drive_bridge): 4x BTS7960 = motors only
-#     BTS1 Front Left (single)  BTS2 Front Right (single)
-#     BTS3 Centre+Rear Left (pair)  BTS4 Centre+Rear Right (pair)    (team names = CAD names)
-#   Arduino Mega 2560 (firmware/mega_rover_bridge): 6 encoders + IMU (IMU not connected yet)
-#   Excavation (drums, linear actuator): separate, not driven from the Pi yet.
+# MOTOR CONTROLLER (2026-12-27: SINGLE Arduino Mega 2560, firmware/mega_rover_bridge v0.3.0)
+#   All 4 BTS7960 motor channels + 4 active corner encoders (LF, LR, RF, RR) + optional IMU
+#   run on the single Arduino Mega 2560 (/dev/ttyACM0):
+#     RF    : LPWM D50, RPWM D52       RM_RR : LPWM D46, RPWM D48
+#     LF    : LPWM D38, RPWM D40       LM_LR : LPWM D42, RPWM D44
+#     Encoders (20 kHz Timer1): LF(D8,D9), LR(D12,D13), RF(D2,D3), RR(A=D5,B=D4); LM & RM disabled
+#     Excavation (drums, linear actuator): separate, not driven from the Mega yet.
 #   6x PGM45775-99.5K (12 V, 50 RPM, 392.4 N-cm planetary 775 motor)
-#   encoders: 6x OE-775 two-channel Hall, 7 PPR (team code: CPR_MOTOR 28 = 7 x 4)
-#   (Old plan: ESP32 + Cytron MDD10A, firmware/esp32_motor_bridge: driver esp32_serial.)
+#   encoders: 4x OE-775 two-channel Hall, 7 PPR (team code: CPR_MOTOR 28 = 7 x 4)
 # Values marked PLACEHOLDER are not known yet: fill them in during the field test.
 # =============================================================================
 motor_controller:
-  driver: esp32_mega                 # ESP32 motors + Mega encoders; mock = no hardware (desk tests)
+  driver: mega_serial                # single Arduino Mega 2560 (motors + 4 encoders + optional IMU)
   model: BTS7960
-  boards: 4                          # FL, FR single; centre+rear paired per side
+  boards: 4                          # LF, RF single; LM+LR and RM+RR paired per side
   layout: paired
-  microcontroller: ESP32 Dev Module (motors) + Arduino Mega 2560 (encoders, IMU)
+  microcontroller: Arduino Mega 2560 (firmware/mega_rover_bridge v0.3.0)
   # The boards' 'left' = CAD-left wheels (FL ML RL; CAD front = drum end). The rover drives
   # CAMERA END FIRST, so those wheels are on the ROVER's right: swap. CHECK on the stand (wheels up):
   #   'w' rolls the wheels drum-end first  -> invert_left: true AND invert_right: true
   #   then 'a' turns the rover RIGHT (seen from behind the camera) -> swap_sides: false
   swap_sides: true
-  connect_timeout_s: 6.0             # both boards reboot when the port opens (~2 s)
+  connect_timeout_s: 6.0             # Mega reboots when the port opens (~2 s)
 
-  # Serial link. Prefer the stable by-path name of the USB port (ls -l /dev/serial/by-path/):
-  # the RPLIDAR and many ESP32 boards both use the CP2102 USB-UART (same VID:PID).
-  # Ports: ls -l /dev/serial/by-id/ shows both boards by name; use those paths (they never swap).
-  serial_port: /dev/ttyUSB0          # ESP32 (CP2102/CH340 USB chip -> ttyUSB*)
-  encoder_port: /dev/ttyACM0         # Arduino Mega (genuine -> ttyACM*, CH340 clone -> ttyUSB*)
+  # Serial link. Prefer the stable by-id path (ls -l /dev/serial/by-id/) so ports never swap.
+  serial_port: /dev/ttyACM0          # Arduino Mega 2560 (genuine -> ttyACM*, CH340 clone -> ttyUSB*)
+  encoder_port: ''                   # empty = encoders + IMU share serial_port with motors
   baudrate: 115200                   # = firmware SERIAL_BAUD
 
   # pwm      : open loop, works before encoders are calibrated (start here)
-  # velocity : closed loop on the ESP32 only (mega_rover_bridge: pwm only for now)
+  # velocity : closed loop (not active on mega_rover_bridge v0.3.0; use pwm mode)
   control_mode: pwm
 
   # Motor datasheet (PGM45775-99.5K): 12 V DC, rated torque 392.4 N-cm (40.0 kg-cm),
@@ -51,14 +49,14 @@ motor_controller:
   encoder_model: OE-775
   encoder_ppr: 7                     # team encoder code (CPR_MOTOR 28 = 7 PPR x4)
   # Counts per WHEEL revolution with x4 decoding = 4 * PPR * 99.5 -> 1194 (3 PPR) or 2786 (7 PPR).
-  # MEASURE it: ros2 run rover_hardware encoder_monitor --port <port> --turns 10
+  # MEASURE it: ros2 run rover_hardware encoder_monitor --port /dev/ttyACM0 --turns 10
   counts_per_wheel_rev: 2786         # 28 x 99.5 from the team code; CONFIRM with the 't' 10-turn test
-  # EXTRA encoder polarity, order FL ML RL FR MR RR (the Mega already applies DIR_SIGN).
+  # EXTRA encoder polarity, order LF LM LR RF RM RR (the Mega already applies DIR_SIGN).
   # Use the spin test to get the values:
-  #   ros2 run rover_hardware encoder_monitor --port <port> --spin-test 250
+  #   ros2 run rover_hardware encoder_monitor --port /dev/ttyACM0 --spin-test 250
   encoder_signs: [1, 1, 1, 1, 1, 1]
-  # Ignore a broken/unwired encoder (each side needs >= 1 true)
-  encoder_mask: [true, true, true, true, true, true]
+  # Active encoders: LF, LR, RF, RR enabled; LM and RM disabled in Mega sketch
+  encoder_mask: [true, false, true, true, false, true]
   velocity_window_s: 0.1             # speed estimate window (low-resolution encoders)
   feedback_timeout_s: 0.3            # odometry paused if no encoder report for this long
   # Velocity loop gains (control_mode: velocity). Feed-forward is computed from

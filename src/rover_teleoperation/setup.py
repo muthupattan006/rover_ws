@@ -19,12 +19,13 @@ setup(
     zip_safe=True,
     maintainer='Terrain Rover Team',
     maintainer_email='maintainer@example.com',
-    description='Safe keyboard teleoperation: hold-to-drive with key timeout, speed limits, zero command on exit.',
+    description='Safe keyboard and EvoFox Elite X2 Pro joystick teleoperation: deadman/timeout safety, speed limits, zero on exit.',
     license='Apache-2.0',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'keyboard_teleop = rover_teleoperation.keyboard_teleop_node:main',
+            'joy_teleop = rover_teleoperation.joy_teleop_node:main',
         ],
     },
 )

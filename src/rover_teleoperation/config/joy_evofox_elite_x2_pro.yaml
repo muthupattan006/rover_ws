@@ -1,0 +1,46 @@
+# =============================================================================
+# EvoFox Elite X2 Pro Wireless Controller (P.Code: 387GR) — ROS 2 Joy Teleop
+# Verify axis/button numbers on your PC/Pi with:  jstest /dev/input/js0
+#
+# Standard XInput Linux mapping (default 2.4 GHz dongle / wired XInput mode):
+#   Left Stick Y  (axis 1)   -> forward / backward (/cmd_vel linear.x)
+#   Right Stick X (axis 3)   -> turn left / right  (/cmd_vel angular.z)
+#   D-pad Up/Down (axis 7)   -> rear linear actuator UP/DOWN (/mechanism/actuator)
+#   D-pad R/L     (axis 6)   -> rear drum FWD dig / REV dump (/mechanism/drum)
+#   LB            (button 4) -> DEADMAN (hold to drive & operate mechanism)
+#   RB            (button 5) -> TURBO (1.0x speed while LB is also held)
+#   B             (button 1) -> SOFTWARE E-STOP (publishes latched /estop=true)
+#
+# If the controller is in DInput mode, Right Stick X is typically axis 2.
+# =============================================================================
+joy_node:
+  ros__parameters:
+    device_id: 0
+    deadzone: 0.05
+    autorepeat_rate: 20.0
+
+evofox_joy_teleop:
+  ros__parameters:
+    max_linear_speed: 0.25        # [m/s] at turbo_scale 1.0 (base_controller clamps further)
+    max_angular_speed: 0.65       # [rad/s] at turbo_scale 1.0
+    normal_scale: 0.5             # LB held alone -> 50% speed
+    turbo_scale: 1.0              # LB + RB held  -> 100% speed
+    deadzone: 0.12
+    joy_timeout_s: 0.5            # disconnect / low-battery watchdog -> zero velocity
+    publish_rate_hz: 20.0         # keeps base_controller 0.5 s watchdog fed
+    mechanism_duty: 0.5           # safe duty for rear linear actuator & twin drums
+
+    linear_axis: 1                # Left Stick Y
+    angular_axis: 3               # Right Stick X (change to 2 for DInput mode)
+    actuator_axis: 7              # D-pad Up (+1) / Down (-1)
+    drum_axis: 6                  # D-pad Right (+1 FWD dig) / Left (-1 REV dump)
+    invert_linear: false
+    invert_angular: false
+    invert_actuator: false
+    invert_drum: false
+
+    enable_button: 4              # LB deadman
+    turbo_button: 5               # RB turbo
+    estop_button: 1               # B e-stop
+    require_enable_button: true
+    mechanism_require_enable: true

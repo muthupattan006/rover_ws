@@ -3,13 +3,15 @@
 <package format="3">
   <name>rover_teleoperation</name>
   <version>0.1.0</version>
-  <description>Safe keyboard teleoperation: hold-to-drive with key timeout, speed limits, zero command on exit.</description>
+  <description>Safe keyboard and EvoFox Elite X2 Pro joystick teleoperation: deadman/timeout safety, speed limits, mechanism control, zero on exit.</description>
   <maintainer email="maintainer@example.com">Terrain Rover Team</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
+  <exec_depend>joy</exec_depend>
   <exec_depend>rover_common</exec_depend>
 
   <test_depend>python3-pytest</test_depend>

@@ -42,6 +42,8 @@ sudo apt-get install -y \
   "ros-${ROS_DISTRO}-cv-bridge" \
   "ros-${ROS_DISTRO}-rviz2" \
   "ros-${ROS_DISTRO}-rqt-tf-tree" \
+  "ros-${ROS_DISTRO}-joy" \
+  joystick \
   libgflags-dev \
   nlohmann-json3-dev \
   libgoogle-glog-dev \

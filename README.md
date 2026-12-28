@@ -104,6 +104,9 @@ ros2 launch rover_navigation cac_autonomy.launch.py mode:=cac_cycle berm_x:=1.00
 # Ground-station laptop RViz2
 ros2 launch rover_viz viz.launch.py
 
+# EvoFox Elite X2 Pro Wireless Controller teleop (hold LB deadman, RB=turbo, B=e-stop, D-pad=actuator/drum)
+ros2 launch rover_teleoperation joy_teleop.launch.py
+
 # Verify offline without ROS 2 installed
 python3 scripts/verify_workspace.py
 ```
