@@ -9,7 +9,10 @@
   ros__parameters:
     image_transport: raw
     family: 36h11
-    size: 0.25                # Max allowed tag edge length (meters)
+    # Black outer square edge length (meters) — MUST match the sheet you print:
+    #   A3 sheet (25 cm x 25 cm total cutout, 2.5 cm white border): size = 0.20 (DEFAULT)
+    #   A4 sheet (20 cm x 20 cm total cutout, 2.0 cm white border): size = 0.16
+    size: 0.20
     max_hamming: 0            # Reject noisy false positives
     profile: false
     z_up: true
@@ -26,7 +29,7 @@
     tag:
       ids: [0, 1]
       frames: [apriltag_start_wall_a, apriltag_start_wall_b]
-      sizes: [0.25, 0.25]
+      sizes: [0.20, 0.20]
 
 # World poses of the 2 starting-zone AprilTags in the `map` frame (9.0 m x 5.0 m arena).
 # Tag centers at z = 0.45 m (well under the 0.60 m height cap).

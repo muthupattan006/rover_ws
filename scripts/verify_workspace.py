@@ -139,8 +139,10 @@ def check_cac_rules() -> None:
         fail('rtabmap_params.yaml missing wall-free SLAM constraints')
 
     april = (WS_ROOT / 'src/rover_perception/config/apriltag.yaml').read_text()
-    if 'size: 0.25' in april and 'max_tag_height_m: 0.60' in april:
-        ok('apriltag.yaml enforces <=25 cm tag size and <=60 cm mount height')
+    m_size = re.search(r'^\s*size:\s*([0-9.]+)', april, re.MULTILINE)
+    m_height = re.search(r'^\s*max_tag_height_m:\s*([0-9.]+)', april, re.MULTILINE)
+    if m_size and m_height and 0.0 < float(m_size.group(1)) <= 0.25 and 0.0 < float(m_height.group(1)) <= 0.60:
+        ok(f'apriltag.yaml enforces size={m_size.group(1)}m (<=0.25m) and max_tag_height_m={m_height.group(1)}m (<=0.60m)')
     else:
         fail('apriltag.yaml missing CAC 2027 size/height constraints')
 
