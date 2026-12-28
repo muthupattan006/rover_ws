@@ -6,7 +6,7 @@ lidar:
   driver_package: rplidar_ros
   driver_executable: rplidar_composition
   channel_type: serial
-  # PLACEHOLDER. Prefer /dev/serial/by-path/... (RPLIDAR and ESP32 may both be CP2102 = same VID:PID)
+  # PLACEHOLDER. Prefer /dev/serial/by-id/... so USB serial port names never swap.
   serial_port: /dev/ttyUSB1
   serial_baudrate: 115200            # A1 series baudrate
   frame_id: lidar_link

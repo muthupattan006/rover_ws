@@ -1,5 +1,5 @@
 # =============================================================================
-# ODOMETRY from the 6 OE-775 encoders via the ESP32 bridge.
+# ODOMETRY from the 4 active OE-775 encoders via the Arduino Mega 2560 bridge.
 # Set encoders_available: true only AFTER encoder_monitor shows all encoders
 # counting with the right sign AND motor_controller.counts_per_wheel_rev is set.
 # Until then /odom is NOT published (never fabricated from commands).

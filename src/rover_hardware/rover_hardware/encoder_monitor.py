@@ -1,9 +1,9 @@
-"""Bench tool for the ESP32 motor bridge (no ROS needed). Stop base_controller first.
+"""Bench tool for the Arduino Mega 2560 bridge (no ROS needed). Stop base_controller first.
 
   ros2 run rover_hardware encoder_monitor --port /dev/ttyACM0
       Live encoder counts. Turn ONE wheel by hand exactly N turns, then Ctrl-C:
       with --turns N it prints counts per wheel revolution for every encoder
-      (expected ~1194 for a 3-PPR or ~2786 for a 7-PPR OE-775 with 99.5:1 gearbox).
+      (expected ~2786 for a 7-PPR OE-775 with 99.5:1 gearbox; LM & RM are disabled).
 
   ros2 run rover_hardware encoder_monitor --port /dev/ttyACM0 --spin-test 250
       WHEELS OFF THE GROUND. Drives left side, then right side forward at
@@ -14,16 +14,16 @@ import argparse
 import sys
 import time
 
-from rover_hardware.esp32_protocol import (FIRMWARE_NAMES, LEFT, NUM_ENCODERS, RIGHT, fmt_pwm,
-                                           parse_line)
+from rover_hardware.mega_protocol import (FIRMWARE_NAMES, LEFT, NUM_ENCODERS, RIGHT, fmt_pwm,
+                                          parse_line)
 
-NAMES = ['FL', 'ML', 'RL', 'FR', 'MR', 'RR']
+NAMES = ['LF', 'LM', 'LR', 'RF', 'RM', 'RR']
 
 
 class Link:
 
     def __init__(self, port, baud):
-        from rover_hardware.esp32_driver import _open_serial
+        from rover_hardware.mega_driver import _open_serial
         self.ser = _open_serial(port, baud)
         self.buf = b''
         self.counts = None
@@ -47,7 +47,7 @@ class Link:
                 elif msg and msg[0] in 'I!':
                     if msg[1].startswith(FIRMWARE_NAMES):
                         self.ident = msg[1]
-                    print('\n[esp32] %s %s' % (msg[0], msg[1]))
+                    print('\n[mega] %s %s' % (msg[0], msg[1]))
 
     def close(self):
         try:
@@ -65,7 +65,7 @@ def _connect(args):
             break
     if not link.ident:
         link.close()
-        sys.exit('No reply from esp32_motor_bridge on %s' % args.port)
+        sys.exit('No reply from mega_rover_bridge on %s' % args.port)
     link.send('S\n')
     link.send('R\n')
     link.poll(0.2)

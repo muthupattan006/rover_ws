@@ -2,8 +2,9 @@
 
 Implementations:
   mock          MockMotorDriver: never touches hardware, no feedback.
-  esp32_serial  Esp32SerialDriver: ESP32 + Cytron MDD10A + OE-775 encoders
-                (rover_hardware/esp32_driver.py, firmware/esp32_motor_bridge).
+  mega_serial   MegaSerialDriver: single-board Arduino Mega 2560 (4x BTS7960
+                + 4 active corner encoders + optional MPU6050 IMU;
+                rover_hardware/mega_driver.py, firmware/mega_rover_bridge).
 To add hardware: subclass MotorDriver and register it in `create_driver`.
 """
 import abc
@@ -77,8 +78,8 @@ def create_driver(name, params=None, logger=None):
     """Factory. `params` is the motor_controller config dict (for real drivers)."""
     if name == 'mock':
         return MockMotorDriver(logger=logger)
-    if name in ('esp32_serial', 'mega_serial', 'esp32_mega'):   # same line protocol (firmware/*_bridge)
-        from rover_hardware.esp32_driver import Esp32SerialDriver
-        return Esp32SerialDriver(params or {}, logger=logger)
+    if name == 'mega_serial':
+        from rover_hardware.mega_driver import MegaSerialDriver
+        return MegaSerialDriver(params or {}, logger=logger)
     raise MotorDriverError(
-        "Motor driver '%s' is not implemented (available: mock, esp32_serial, esp32_mega)." % name)
+        "Motor driver '%s' is not implemented (available: mock, mega_serial)." % name)

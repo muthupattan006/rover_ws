@@ -22,7 +22,7 @@
 //
 //   IMU (optional, NO magnetometer): I2C SDA = D20, SCL = D21
 //
-// ROS 2 SERIAL PROTOCOL (115200 baud, '\n'-terminated ASCII; matches esp32_protocol.py):
+// ROS 2 SERIAL PROTOCOL (115200 baud, '\n'-terminated ASCII; matches mega_protocol.py):
 //   Pi -> Mega:
 //     ?                 identify + start streaming -> "I mega_rover_bridge 0.3.0 encoders=4 imu=<who|none>"
 //     P <left> <right>  proportional drive PWM permille (-1000..1000); arms 500 ms watchdog

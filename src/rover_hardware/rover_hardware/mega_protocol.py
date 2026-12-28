@@ -1,14 +1,15 @@
-"""Line protocol of firmware/esp32_motor_bridge (pure Python, unit-tested).
+"""Line protocol of firmware/mega_rover_bridge (Arduino Mega 2560, pure Python, unit-tested).
 
-Encoder order everywhere: 0 FL, 1 ML, 2 RL, 3 FR, 4 MR, 5 RR.
-See firmware/esp32_motor_bridge/src/main.cpp for the authoritative description.
+Encoder order everywhere: 0 LF (FL), 1 LM (ML, disabled), 2 LR (RL),
+                          3 RF (FR), 4 RM (MR, disabled), 5 RR (RR).
+See firmware/mega_rover_bridge/mega_rover_bridge.ino for the authoritative description.
 """
 import math
 from collections import deque
 
-FIRMWARE_NAME = 'esp32_motor_bridge'
-FIRMWARE_NAMES = ('esp32_motor_bridge', 'esp32_drive_bridge', 'mega_rover_bridge')   # firmware/*
-IMU_FIELDS = 6       # U <ms> ax ay az gx gy gz (raw int16, mega_rover_bridge)
+FIRMWARE_NAME = 'mega_rover_bridge'
+FIRMWARE_NAMES = ('mega_rover_bridge',)
+IMU_FIELDS = 6       # U <ms> ax ay az gx gy gz (raw int16, optional MPU6050 on Mega I2C)
 NUM_ENCODERS = 6
 LEFT = (0, 1, 2)
 RIGHT = (3, 4, 5)
@@ -78,7 +79,7 @@ def median(values):
 class WheelSpeedEstimator:
     """Wheel angular speed from cumulative counts over a short time window.
 
-    Low-resolution Hall encoders (3/7 PPR) quantize badly over one 20 ms
+    Low-resolution Hall encoders (7 PPR) quantize badly over one 20 ms
     report, so speed is taken over `window_s`. Each side uses the median of its
     enabled encoders (robust to one slipping or lifted rocker-bogie wheel).
     """
@@ -95,7 +96,7 @@ class WheelSpeedEstimator:
 
     def add(self, ms, counts):
         if self.samples and ms < self.samples[-1][0]:
-            self.samples.clear()          # firmware rebooted (millis restarted)
+            self.samples.clear()          # Mega rebooted (millis restarted)
         self.samples.append((ms, list(counts)))
         while len(self.samples) > 2 and ms - self.samples[1][0] >= self.window_ms:
             self.samples.popleft()

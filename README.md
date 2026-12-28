@@ -33,7 +33,7 @@ python3 scripts/render_cac_simulation.py
 | **Depth Camera** | **Orbbec Gemini E** (`G102200000`, `0x2BC5:0x065C`, USB 2.0, **OpenNI2**) — **`OrbbecSDK_ROS2` `main` branch** (NOT `v2-main`!), `640×480 @ 15 fps` depth (`0.20–2.50 m`, H79°×V62°), `640×480 @ 15 fps` RGB, D2C enabled, **NO onboard IMU**. | `rover_ws.repos`, `camera.yaml`, `orbbec_gemini_e.launch.py` |
 | **Camera Mount** | Measured `[0.362, 0.038, 0.535]` m in `base_link` (`0.620 m` above floor), tilted **18° downward** (`rpy: [0, 0.314159, 0]`) so lower ray hits sand ~0.54 m ahead of the camera and upper ray still sees boulders & starting-zone AprilTags. | `sensor_extrinsics.yaml`, `rover_bot.urdf.xacro` |
 | **Chassis / Wheels** | 6-wheel rocker-bogie (`radius: 0.085 m`, `effective_track_width: 0.601 m`, `base_link_height: 0.085 m`), Nav2 footprint `[-0.680, 0.350] × [-0.365, 0.365]` m (`padding: 0.03 m`, drum arm extends behind center). | `robot_dimensions.yaml`, `nav2_params.yaml` |
-| **Drive / Encoders** | Dual-board USB serial: **ESP32** (`/dev/ttyUSB0`, 4× BTS7960) + **Arduino Mega 2560** (`/dev/ttyACM0`, 6× OE-775 encoders `2786 counts/rev` + I2C MPU6050). `swap_sides: true` (drives camera-first). | `motor_controller.yaml`, `firmware/mega_rover_bridge/` |
+| **Drive / Encoders** | Single **Arduino Mega 2560** (`/dev/ttyACM0`, `mega_rover_bridge` v0.3.0): 4× BTS7960 (`500 Hz` Timer1 SW PWM: `RF 50/52`, `RM_RR 46/48`, `LF 38/40`, `LM_LR 42/44`) + 4 active OE-775 encoders (`LF D8/D9`, `LR D12/D13`, `RF D2/D3`, `RR A=D5/B=D4`; `LM/RM` disabled) + optional MPU6050 I2C (`D20/D21`). | `motor_controller.yaml`, `firmware/mega_rover_bridge/` |
 | **Arena Frame** | `9.0 m × 5.0 m`, origin top-left of Starting Zone: `x ∈ [0, 9]`, **`y ∈ [-5, 0]`**; Starting `y ∈ [-2, 0]`; Construction `y ∈ [-5, -3.5]`; Berm center `[1.0, -4.25]` (`1.25×0.90 m`). | `cac_arena.yaml`, `arena_zones.yaml` |
 
 > **Pre-field-test checklist (from `rover_config`):**
@@ -68,7 +68,7 @@ rover_ws/
     ├── chassis_description/               # Exact SolidWorks chassis_frame7.urdf + 23 STL meshes (29.80 kg CAD)
     ├── rover_common/                      # Shared config/QoS/transform/CAD-URDF helpers (from hardware ws)
     ├── rover_config/                      # Single source of truth YAML & DDS configs (from hardware ws)
-    ├── rover_hardware/                    # ESP32 + Mega dual-board base_controller, IMU, vo_fuser (from hardware ws)
+    ├── rover_hardware/                    # Single Arduino Mega 2560 base_controller, IMU, vo_fuser
     ├── rover_teleoperation/               # Safe keyboard teleop (from hardware ws)
     ├── rover_description/                 # 6-wheel rocker-bogie xacro (uses chassis_description STLs) + Gemini E 18° mount
     ├── rover_perception/                  # Orbbec Gemini E launch + RANSAC boulder/crater + AprilTag + mock sim
@@ -95,7 +95,7 @@ source install/setup.bash
 # Offline simulation test (no camera or rover hardware required)
 ros2 launch rover_navigation cac_autonomy.launch.py sim:=true mode:=cac_cycle berm_x:=1.00 berm_y:=4.25 num_cycles:=1 use_rviz:=true
 
-# Real hardware onboard (ESP32 + Mega + Orbbec Gemini E)
+# Real hardware onboard (Arduino Mega 2560 + Orbbec Gemini E)
 ros2 launch rover_navigation cac_autonomy.launch.py mode:=cac_cycle berm_x:=1.00 berm_y:=4.25 num_cycles:=2 use_rviz:=false
 ros2 launch rover_navigation cac_autonomy.launch.py mode:=roam use_rviz:=false
 # Low-CPU Raspberry Pi 5 controller (Regulated Pure Pursuit)

@@ -72,7 +72,7 @@ mechanism:                           # /mechanism/drum, /mechanism/actuator -> D
   cmd_timeout_s: 0.5                 # zero if no command for this long
 
 base_controller:
-  cmd_timeout_s: 0.5                 # motors stop if /cmd_vel older than this (ESP32: 0.3 s more)
+  cmd_timeout_s: 0.5                 # motors stop if /cmd_vel older than this (Mega watchdog: 0.5 s)
   control_rate_hz: 20.0
   max_linear_speed: 0.15             # [m/s] first field test: keep it slow (later 0.30)
   max_angular_speed: 0.6             # [rad/s]

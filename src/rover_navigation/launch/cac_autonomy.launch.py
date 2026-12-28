@@ -68,7 +68,7 @@ def generate_launch_description():
         }.items(),
     )
 
-    # 1b. Real hardware base controller (ESP32 BTS7960 + Arduino Mega encoders/IMU)
+    # 1b. Real hardware base controller (single Arduino Mega 2560: BTS7960 + 4 encoders + optional IMU)
     hardware_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             PathJoinSubstitution([
